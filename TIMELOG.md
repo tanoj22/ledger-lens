@@ -10,3 +10,5 @@
 | M5 Source verifier | 10:38 | 10:40 | 2 | Ported legacy match (difflib in place of rapidfuzz); exact, normalized, other page, not found; one token per value; bboxes attached. 126 tests. |
 | M6 Provider, mock, heuristic, extractor | 10:40 | 10:43 | 3 | Mock ported (keyed by sha256 + kind); retry once then heuristic; extractor output checked by code, never corrected. No fixtures yet, so samples run degraded until M9. 168 tests. |
 | M7 Review Board, explainer, pipeline | 10:47 | 10:51 | 4 | 13 YAML rules, first match wins; template summary, LLM summary kept only if every number is in the checks; pipeline never raises; expected JSON complete. 204 tests. |
+| M7 follow-up: invoice_wrong_qty sample | 10:54 | 10:56 | 2 | Qty and price flagged as suspects when the subtotal confirms the amount; corroboration reasons reworded. 208 tests. |
+| M8 Streamlit UI | 10:56 | 11:03 | 7 | Samples first, problem cards on top, verified collapsed, click to highlight, cropped overlay; two-session isolation checked in browser and AppTest. 215 tests. |

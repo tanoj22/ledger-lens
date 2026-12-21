@@ -202,3 +202,46 @@ def table_candidates(data: bytes, pages: int) -> list[TableCandidate]:
                 k += 1
                 out.append(TableCandidate(id=f"p{i + 1}t{k}", page=i + 1, rows=rows))
     return out
+
+
+# Verdict colors as RGB 0..1 for PyMuPDF drawing.
+VERDICT_COLORS = {
+    "verified": (0.13, 0.55, 0.27),
+    "flagged": (0.85, 0.55, 0.0),
+    "rejected": (0.80, 0.12, 0.12),
+}
+SELECTED_COLOR = (0.10, 0.35, 0.85)
+
+
+def render_overlay(data: bytes, page_no: int, boxes: list[tuple[tuple, str]],
+                   selected: tuple | None = None, dpi: int = 110) -> bytes | None:
+    """PNG of one page with a box per value, colored by verdict.
+    boxes: [(bbox, verdict)]. selected: bbox to draw as the highlighted one.
+    The drawing happens on an in-memory copy; nothing is saved. None on failure."""
+    try:
+        with pymupdf.open(stream=data, filetype="pdf") as doc:
+            page = doc[page_no - 1]
+            for bbox, verdict in boxes:
+                color = VERDICT_COLORS.get(verdict, (0.4, 0.4, 0.4))
+                r = pymupdf.Rect(bbox) + (-1.5, -1.5, 1.5, 1.5)
+                page.draw_rect(r, color=color, fill=color, fill_opacity=0.15, width=1.2)
+            if selected is not None:
+                r = pymupdf.Rect(selected) + (-4, -4, 4, 4)
+                page.draw_rect(r, color=SELECTED_COLOR, width=2.5)
+            return page.get_pixmap(dpi=dpi, clip=_content_rect(page)).tobytes("png")
+    except Exception:
+        log.exception("overlay render failed")
+        return None
+
+
+def _content_rect(page, margin: float = 24) -> "pymupdf.Rect":
+    """The part of the page that has text or images, plus a margin, so the
+    rendered image is not mostly blank paper. Whole page if nothing is found."""
+    rect = pymupdf.Rect()
+    for w in page.get_text("words"):
+        rect |= pymupdf.Rect(w[:4])
+    for info in page.get_image_info():
+        rect |= pymupdf.Rect(info["bbox"])
+    if rect.is_empty:
+        return page.rect
+    return (rect + (-margin, -margin, margin, margin)) & page.rect
