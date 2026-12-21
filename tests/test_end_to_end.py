@@ -12,7 +12,7 @@ from core.schemas import Report
 from tests.structures import SAMPLES
 
 NAMES = ["invoice_clean", "invoice_wrong_line", "invoice_wrong_qty", "invoice_injection",
-         "bank_statement_break", "income_statement_break",
+         "bank_statement_break", "income_statement_break", "annual_report_page",
          "scanned_invoice", "not_a_pdf"]
 
 

@@ -1,0 +1,15 @@
+{
+  "_note": "Apple Inc. 10-K for fiscal 2026 (filed with the SEC), consolidated balance sheets, page 51 of the filing printed to PDF from EDGAR. In millions, parentheses negatives. Counts are for the rules-only extraction (no mock fixture yet): the rules check the five section totals per year, but cannot see that Total assets, Total liabilities and Total liabilities and shareholders' equity are sums of subtotals, so those six figures are flagged as uncovered. Re-check when the live fixture is recorded.",
+  "status": "ok",
+  "complete": true,
+  "verdict_counts": {"verified": 50, "flagged": 6, "rejected": 0},
+  "check_counts": {"pass": 10, "fail": 0, "skipped": 0},
+  "key_verdicts": [
+    {"label": "Total current assets 2026", "raw_text": "173,857", "verdict": "verified",
+     "coverage": "checked", "reason_contains": "= 173,857"},
+    {"label": "Accumulated deficit 2025 (parentheses negative)", "raw_text": "(14,264)", "verdict": "verified",
+     "coverage": "checked"},
+    {"label": "Total liabilities 2026", "raw_text": "292,455", "verdict": "flagged",
+     "rule_id": "uncovered_money_figure"}
+  ]
+}

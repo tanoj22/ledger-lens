@@ -8,8 +8,10 @@ from samples.generate_samples import main as generate
 
 SAMPLES = Path(__file__).parent.parent / "samples"
 NAMES = ["invoice_clean", "invoice_wrong_line", "invoice_wrong_qty", "invoice_injection",
-         "bank_statement_break", "income_statement_break",
+         "bank_statement_break", "income_statement_break", "annual_report_page",
          "scanned_invoice", "not_a_pdf"]
+
+SUPPLIED = {"annual_report_page"}  # a real filing page, not generated
 
 
 def _sha(p: Path) -> str:
@@ -21,6 +23,8 @@ def test_generator_is_reproducible(tmp_path):
     # match a fresh run byte for byte.
     generate(tmp_path)
     for n in NAMES:
+        if n in SUPPLIED:
+            continue
         assert _sha(tmp_path / f"{n}.pdf") == _sha(SAMPLES / f"{n}.pdf"), n
 
 

@@ -150,3 +150,41 @@ def test_mixed_text_and_image_pages_warns():
 
 def test_render_bad_input_returns_none():
     assert render_page(b"not a pdf", 1) is None
+
+
+# ---------- columns split by a lone currency sign ----------
+
+def test_realign_merges_columns_split_by_lone_dollar():
+    from core.pdf import _realign
+    rows = [["ASSETS:", "", "", "", "", ""],
+            ["Cash", "$", "36,305", "", "$", "35,934"],
+            ["Marketable securities", "20,417", "", "", "18,763", ""],
+            ["Total", "$", "56,722", "", "$", "54,697"]]
+    assert _realign(rows) == [["ASSETS:", "", ""], ["Cash", "36,305", "35,934"],
+                              ["Marketable securities", "20,417", "18,763"],
+                              ["Total", "56,722", "54,697"]]
+
+
+def test_realign_keeps_debit_and_credit_apart():
+    from core.pdf import _realign
+    rows = [["Date", "Description", "Debit", "Credit", "Balance"],
+            ["03/01", "Payroll", "", "3,200.00", "8,200.00"],
+            ["03/03", "Rent", "1,850.00", "", "6,350.00"]]
+    assert _realign(rows) == rows  # complementary columns, but no lone sign
+
+
+def test_realign_keeps_attached_signs():
+    from core.pdf import _realign
+    rows = [["Item", "Amount"], ["Fee", "$540.00"]]
+    assert _realign(rows) == rows
+
+
+def test_annual_report_page_columns_line_up():
+    from core.pdf import table_candidates
+    from tests.structures import SAMPLES
+    cands = table_candidates((SAMPLES / "annual_report_page.pdf").read_bytes(), 1)
+    assert len(cands) == 1
+    rows = {r[0]: r[1:] for r in cands[0].rows}
+    assert rows["Cash and cash equivalents"] == ["36,305", "35,934"]
+    assert rows["Total assets"] == ["404,548", "359,241"]
+    assert rows["Accumulated other comprehensive loss"] == ["(6,422)", "(5,571)"]

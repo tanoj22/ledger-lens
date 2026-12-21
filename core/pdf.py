@@ -175,6 +175,41 @@ class TableCandidate:
 
 
 _TEXT_STRATEGY = {"vertical_strategy": "text", "horizontal_strategy": "text"}
+_CURRENCY = {"$", "€", "£", "₹"}
+
+
+def _realign(rows: list[list[str]]) -> list[list[str]]:
+    """Undo column splits caused by a currency sign in its own cell.
+
+    Statements print "$" only on some rows, often in a cell of its own, so the
+    same year's figures fall into two neighbouring columns:
+        ["Cash", "$", "36,305", "", "$", "35,934"]
+        ["Marketable securities", "20,417", "", "", "18,763", ""]
+    Two neighbouring columns are merged only when a lone sign caused the split:
+    some row has the sign in the left one and a figure in the right one, and no
+    row has figures in both. Columns that are then empty everywhere are dropped.
+    Columns like Debit and Credit (complementary, but no lone sign) are kept.
+    """
+    width = max((len(r) for r in rows), default=0)
+    grid = [list(r) + [""] * (width - len(r)) for r in rows]
+    lone = {(i, j) for i, r in enumerate(grid) for j, c in enumerate(r) if c in _CURRENCY}
+    if not lone:
+        return rows
+    for i, j in lone:
+        grid[i][j] = ""
+    j = 0
+    while j < len(grid[0]) - 1:
+        caused = any((i, j) in lone and grid[i][j + 1] for i in range(len(grid)))
+        clash = any(r[j] and r[j + 1] for r in grid)
+        if caused and not clash:
+            for r in grid:
+                r[j] = r[j] or r[j + 1]
+                del r[j + 1]
+            lone = {(i, c - 1 if c > j else c) for i, c in lone}
+        else:
+            j += 1
+    keep = [j for j in range(len(grid[0])) if any(r[j] for r in grid)]
+    return [[r[j] for j in keep] for r in grid]
 
 
 def table_candidates(data: bytes, pages: int) -> list[TableCandidate]:
@@ -196,7 +231,7 @@ def table_candidates(data: bytes, pages: int) -> list[TableCandidate]:
                 continue
             k = 0
             for t in tables:
-                rows = [[(c or "").strip() for c in row] for row in t if row]
+                rows = _realign([[(c or "").strip() for c in row] for row in t if row])
                 if len(rows) < 2 or not any(any(c for c in r) for r in rows):
                     continue
                 k += 1
