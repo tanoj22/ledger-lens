@@ -7,7 +7,7 @@ bbox is (x0, top, x1, bottom) in PDF points, origin at the top-left of the page
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 BBox = tuple[float, float, float, float]
 
@@ -167,3 +167,22 @@ class ExtractionOut(BaseModel):
     model_config = ConfigDict(extra="ignore")
     tables: list[TableOut] = Field(default_factory=list)
     values: list[ValueOut] = Field(default_factory=list)
+    # raw_text of values dropped because they did not fit ValueOut (for example a
+    # date given as "2026-03-14" where a number is expected). One bad value does
+    # not throw away the rest of the reading; the extractor reports each one.
+    unusable: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_unusable_values(cls, data):
+        if not isinstance(data, dict) or not isinstance(data.get("values"), list):
+            return data
+        kept, unusable = [], list(data.get("unusable") or [])
+        for v in data["values"]:
+            try:
+                ValueOut.model_validate(v)
+                kept.append(v)
+            except ValidationError:
+                raw = v.get("raw_text") if isinstance(v, dict) else None
+                unusable.append(str(raw) if raw else "a value")
+        return {**data, "values": kept, "unusable": unusable}

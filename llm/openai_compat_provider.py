@@ -100,14 +100,18 @@ _THINK = re.compile(r"<think>.*?</think>", re.S)
 
 
 def parse_reply(text: str) -> object:
-    """JSON from a chat reply: tolerates a ```json fence and a <think> block
-    (some open models emit one). Raises LLMError if no JSON object is found."""
+    """JSON from a chat reply: tolerates a ```json fence, a <think> block
+    (some open models emit one) and a list holding just the one object (Gemini
+    does this at times). Raises LLMError if no JSON object is found."""
     t = _THINK.sub("", text or "").strip()
     m = _FENCE.match(t)
     if m:
         t = m.group(1)
     try:
-        return json.loads(t)
+        data = json.loads(t)
+        if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict):
+            return data[0]
+        return data
     except ValueError:
         pass
     start, end = t.find("{"), t.rfind("}")

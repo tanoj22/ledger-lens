@@ -126,6 +126,20 @@ def test_mock_bad_schema_falls_back(tmp_path):
     assert len(ex.values) == 16  # heuristic took over
 
 
+def test_one_unusable_value_is_dropped_not_the_whole_reading(tmp_path):
+    # Gemini gave an invoice date as value "2026-03-14": that one value is
+    # dropped with a warning, and the rest of the AI reading is still used.
+    data, r, h = _load("invoice_wrong_line")
+    payload = _invoice_payload()
+    payload["values"].append({"raw_text": "March 14, 2026", "value": "2026-03-14", "page": 1,
+                              "location_kind": "text", "label": "Date", "kind": "date"})
+    ex = extract(data, r, _fixture(tmp_path, h, payload))
+    assert ex.mode == "mock" and len(ex.values) == 16
+    assert ex.warnings == ["Dropped March 14, 2026: the AI gave it in a form that is not a number."]
+    checks = math_run(verify(ex.values, r.tokens, r.page_texts), ex.tables)
+    assert next(c for c in checks if c.id == "qty_x_price:p1t1:r3").status == "fail"
+
+
 def test_mock_missing_fixture_falls_back(tmp_path):
     data, r, h = _load("invoice_clean")
     ex = extract(data, r, MockProvider(h, tmp_path))

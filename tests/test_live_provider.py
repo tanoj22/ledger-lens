@@ -314,7 +314,7 @@ def test_compat_json_mode_setting(compat, monkeypatch, mode, expected):
 
 @pytest.mark.parametrize("text", [
     '{"a": 1}', '```json\n{"a": 1}\n```', '<think>hmm</think>\n{"a": 1}',
-    'Here you go: {"a": 1} hope that helps'])
+    'Here you go: {"a": 1} hope that helps', '[{"a": 1}]'])
 def test_parse_reply_tolerates_wrappers(text):
     assert oc.parse_reply(text) == {"a": 1}
 

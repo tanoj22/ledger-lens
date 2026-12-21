@@ -64,18 +64,19 @@ The mode is set by `REVIEWBOARD_LLM_MODE`, in the environment or in
   and never call the service.
 
 To run live, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml`
-(ignored by git) and fill it in. For Groq:
+(ignored by git) and fill it in. For Gemini (key from aistudio.google.com):
 
 ```
 REVIEWBOARD_LLM_MODE = "live"
 REVIEWBOARD_PROVIDER = "openai_compat"
-REVIEWBOARD_BASE_URL = "https://api.groq.com/openai/v1"
+REVIEWBOARD_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 REVIEWBOARD_API_KEY = "your key"
-REVIEWBOARD_MODEL = "openai/gpt-oss-120b"
+REVIEWBOARD_MODEL = "gemini-3-flash-preview"
 REVIEWBOARD_REASONING_EFFORT = "low"
 ```
 
-Any OpenAI-compatible service works the same way (Gemini, OpenRouter).
+Any OpenAI-compatible service works the same way. For Groq, use base URL
+`https://api.groq.com/openai/v1` and model `openai/gpt-oss-120b`.
 
 Live limits: 10 AI reviews per browser session, 200 AI calls per day for the
 whole app (in memory, resets on restart), first 3 pages of a file, 10 MB, 45
@@ -190,9 +191,9 @@ the same way. Nothing an upload contains makes the app crash.
 **Mocked**
 
 - In mock mode the AI's extraction is replayed from fixtures recorded live from
-  `openai/gpt-oss-120b` on Groq. The AI summary is never replayed: mock mode
+  `openai/gpt-oss-120b` on Groq, the first live model. Uploads now use Gemini. The AI summary is never replayed: mock mode
   shows the template summary only.
-- The tests use a local fake API server in place of Groq.
+- The tests use a local fake API server in place of the AI service.
 
 **Deferred** (not built)
 
@@ -209,7 +210,7 @@ generator from my written spec (`SPEC.md`), one milestone at a time. I set the
 spec, approved each milestone, chose the policies (for example what happens to a
 figure the AI leaves out), and supplied the Apple page.
 
-**Inside the app.** Groq's `openai/gpt-oss-120b` does one job: read the tables.
+**Inside the app.** Google's `gemini-3-flash-preview` does one job: read the tables.
 It returns each table's column and row roles, every figure with its cell, and
 for statements which rows add up to which total, with a + or - sign. In live
 mode it may also rewrite the summary. It never decides a verdict.
@@ -262,9 +263,14 @@ From my earlier project, renter-evidence-ledger (copies kept unchanged in
   layouts the rules' guess is wrong, and the app says it cannot tell.
 - When a balance sheet does not balance, the app cannot tell which side is
   wrong, so it flags both totals.
-- Groq's free tier allows about 8,000 tokens a minute, roughly one upload a
-  minute. The daily and session caps are in memory and reset when the app
-  restarts.
+- The live app runs on Gemini's free tier, which allows only a few calls a
+  minute; a busy service means rules only for that upload. The daily and
+  session caps are in memory and reset when the app restarts.
+- The AI's reading of the same file can differ between runs (for example which
+  rows it groups under a total). Code checks every reading, so a different
+  reading changes what is verified or flagged, never a verdict without a check.
+- `gemini-3-flash-preview` is a preview model and may be withdrawn; switching
+  models is a settings change (`REVIEWBOARD_MODEL`).
 
 ## Time spent
 

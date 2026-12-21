@@ -54,7 +54,8 @@ values: EVERY number in EVERY table cell, one entry per cell, none skipped, plus
   the label cell's row and col, role tax_rate, kind rate.
   raw_text: copy the number exactly as printed, for example "$1,234.56" or "(320)".
   value: the number as a decimal string, sign included, scale words applied ("4.2 billion"
-    -> "4200000000"), table unit multiplier NOT applied.
+    -> "4200000000"), table unit multiplier NOT applied. A percent keeps its printed
+    number ("8.25%" -> "8.25"). Dates and other non-numbers are left out of values.
   page, location_kind ("table" or "text"), table_id/row/col for table cells (indices from
     the candidate), role, unit_multiplier,
   label: the row label as printed, for prose values only; leave it out for table cells.
@@ -95,6 +96,9 @@ def extract(data: bytes, intake_result: IntakeResult,
         values, tables, dropped = _check(out, cands, intake_result.pages_processed,
                                          rules if mode != "degraded" else None)
         warnings += dropped
+        if mode != "degraded":
+            warnings += [f"Dropped {raw}: the AI gave it in a form that is not a number."
+                         for raw in out.unusable]
         return ExtractResult(values=values, tables=tables, mode=mode, warnings=warnings)
     except Exception:
         log.exception("extractor failed")
