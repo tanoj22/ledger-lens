@@ -1,0 +1,167 @@
+"""Intake: validate an upload, open it, and build the token index.
+
+intake() never raises. Every failure comes back as a status with a plain
+reason the UI can show as is.
+"""
+import io
+import logging
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Literal
+
+import pdfplumber
+import pymupdf
+
+from core.numbers import detect_unit_multiplier, parse_number, scale_word
+from core.schemas import Token
+
+log = logging.getLogger(__name__)
+
+MAX_BYTES = 10 * 1024 * 1024
+MAX_PAGES = 3
+NO_TEXT_MESSAGE = ("This page is an image. No numbers can be traced to text, "
+                   "so nothing is verified.")
+
+IntakeStatus = Literal["ok", "no_text_layer", "rejected"]
+
+
+@dataclass
+class IntakeResult:
+    status: IntakeStatus
+    reason: str = ""
+    page_count: int = 0
+    pages_processed: int = 0
+    tokens: list[Token] = field(default_factory=list)
+    page_texts: list[str] = field(default_factory=list)  # index 0 is page 1
+    warnings: list[str] = field(default_factory=list)
+
+
+def _reject(reason: str, **kw) -> IntakeResult:
+    return IntakeResult(status="rejected", reason=reason, **kw)
+
+
+def intake(data: bytes, max_pages: int = MAX_PAGES, max_bytes: int = MAX_BYTES) -> IntakeResult:
+    try:
+        return _intake(data, max_pages, max_bytes)
+    except Exception:  # last line of defense: the app must never crash on an upload
+        log.exception("intake failed")
+        return _reject("The file could not be read. It may be damaged.")
+
+
+def _intake(data: bytes, max_pages: int, max_bytes: int) -> IntakeResult:
+    if not data:
+        return _reject("The file is empty.")
+    if len(data) > max_bytes:
+        return _reject(f"The file is {len(data) / 1024 / 1024:.1f} MB. "
+                       f"The limit is {max_bytes / 1024 / 1024:.0f} MB.")
+    # Magic bytes, not the extension. The spec allows junk before the header
+    # within the first 1024 bytes.
+    if b"%PDF-" not in data[:1024]:
+        return _reject("This file is not a PDF. Its contents do not start with a PDF header.")
+
+    try:
+        doc = pymupdf.open(stream=data, filetype="pdf")
+    except Exception:
+        return _reject("This PDF could not be opened. It may be damaged or incomplete.")
+    with doc:
+        if doc.needs_pass:
+            return _reject("This PDF is password protected. Remove the password and upload it again.")
+        page_count = doc.page_count
+        # PyMuPDF opens empty-password files silently; metadata still names the encryption.
+        encrypted_no_password = bool((doc.metadata or {}).get("encryption"))
+    if page_count == 0:
+        return _reject("This PDF has no pages.")
+
+    warnings: list[str] = []
+    if encrypted_no_password:
+        warnings.append("This PDF has usage restrictions but no open password. It was read normally.")
+    n = min(page_count, max_pages)
+    if page_count > max_pages:
+        warnings.append(f"Processed the first {n} of {page_count} pages.")
+
+    tokens: list[Token] = []
+    texts: list[str] = []
+    text_pages: list[int] = []
+    try:
+        pdf = pdfplumber.open(io.BytesIO(data))
+    except Exception:
+        return _reject("This PDF could not be opened. It may be damaged or incomplete.",
+                       page_count=page_count)
+    with pdf:
+        for i in range(n):
+            pno = i + 1
+            try:
+                page = pdf.pages[i]
+                words = page.extract_words()
+                texts.append(page.extract_text() or "")
+            except Exception:
+                warnings.append(f"Page {pno} could not be read and was skipped.")
+                texts.append("")
+                continue
+            if any(any(c.isalnum() for c in w["text"]) for w in words):
+                text_pages.append(pno)
+            tokens.extend(_page_tokens(pno, words))
+
+    if not text_pages:
+        return IntakeResult(status="no_text_layer", reason=NO_TEXT_MESSAGE,
+                            page_count=page_count, pages_processed=n,
+                            page_texts=texts, warnings=warnings)
+    for pno in range(1, n + 1):
+        if pno not in text_pages:
+            warnings.append(f"Page {pno} is an image with no text layer. "
+                            "Nothing on it can be verified.")
+    return IntakeResult(status="ok", page_count=page_count, pages_processed=n,
+                        tokens=tokens, page_texts=texts, warnings=warnings)
+
+
+def _bbox(w: dict) -> tuple[float, float, float, float]:
+    return (round(w["x0"], 2), round(w["top"], 2), round(w["x1"], 2), round(w["bottom"], 2))
+
+
+def _union(a: tuple, b: tuple) -> tuple[float, float, float, float]:
+    return (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+
+
+def _token(page: int, text: str, bbox: tuple) -> Token:
+    p = parse_number(text)
+    if p is None:
+        return Token(page=page, text=text, bbox=bbox)
+    return Token(page=page, text=text, bbox=bbox, value=p.value, decimals=p.decimals,
+                 ambiguous_format=p.ambiguous_format)
+
+
+def _same_line(a: dict, b: dict) -> bool:
+    return abs(a["top"] - b["top"]) < 3 and 0 <= b["x0"] - a["x1"] < 15
+
+
+def _page_tokens(page: int, words: list[dict]) -> list[Token]:
+    """One token per word, plus merged tokens for figures pdfplumber splits:
+    '4.2' + 'billion' and '$' + '1,234.56'. Merged tokens are added, the
+    single words stay, so a match can use either."""
+    out = [_token(page, w["text"], _bbox(w)) for w in words]
+    for a, b in zip(words, words[1:]):
+        if not _same_line(a, b):
+            continue
+        merged = None
+        if parse_number(a["text"]) is not None and scale_word(b["text"]) is not None:
+            merged = f"{a['text']} {b['text'].rstrip('.,;)')}"
+        elif a["text"] in {"$", "€", "£", "₹"} and parse_number(b["text"]) is not None:
+            merged = a["text"] + b["text"]
+        if merged:
+            out.append(_token(page, merged, _union(_bbox(a), _bbox(b))))
+    return out
+
+
+def render_page(data: bytes, page_no: int, dpi: int = 110) -> bytes | None:
+    """PNG of one page (1-based) for display. None if it cannot be rendered."""
+    try:
+        with pymupdf.open(stream=data, filetype="pdf") as doc:
+            return doc[page_no - 1].get_pixmap(dpi=dpi).tobytes("png")
+    except Exception:
+        log.exception("render failed")
+        return None
+
+
+def unit_multiplier_for_page(text: str) -> Decimal:
+    """Table-level multiplier from a header like '(in millions)'; 1 if none."""
+    return detect_unit_multiplier(text) or Decimal(1)
