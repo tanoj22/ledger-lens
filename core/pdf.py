@@ -212,6 +212,35 @@ def _realign(rows: list[list[str]]) -> list[list[str]]:
     return [[r[j] for j in keep] for r in grid]
 
 
+def _text_tables(page) -> list[list[list[str]]]:
+    """Tables found by text alignment, with each cell rebuilt from whole words.
+
+    pdfplumber crops this strategy's cells by character, so a word that crosses
+    a column edge is cut in two ("1010 Checking" read as "10" and "10 Checking",
+    "(1,250,000)" losing its brackets). The pieces are not in the document and
+    would be rejected as not found. Each word goes to the cell holding its
+    center instead, so a cell only ever holds whole words.
+    """
+    words = page.extract_words()
+    out = []
+    for table in page.find_tables(_TEXT_STRATEGY):
+        rows = []
+        for row in table.rows:
+            cells = []
+            for c in row.cells:
+                if c is None:
+                    cells.append("")
+                    continue
+                x0, top, x1, bottom = c
+                cells.append(" ".join(
+                    w["text"] for w in words
+                    if x0 <= (w["x0"] + w["x1"]) / 2 < x1
+                    and top <= (w["top"] + w["bottom"]) / 2 < bottom))
+            rows.append(cells)
+        out.append(rows)
+    return out
+
+
 def table_candidates(data: bytes, pages: int) -> list[TableCandidate]:
     """pdfplumber tables on the first `pages` pages. Ruled tables first; if a
     page has none, the text-alignment strategy is tried (common in annual
@@ -225,7 +254,7 @@ def table_candidates(data: bytes, pages: int) -> list[TableCandidate]:
         for i in range(min(pages, len(pdf.pages))):
             try:
                 page = pdf.pages[i]
-                tables = page.extract_tables() or page.extract_tables(_TEXT_STRATEGY)
+                tables = page.extract_tables() or _text_tables(page)
             except Exception:
                 log.exception("table extraction failed on page %d", i + 1)
                 continue
