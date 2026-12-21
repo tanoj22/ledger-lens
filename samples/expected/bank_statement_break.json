@@ -1,14 +1,38 @@
 {
-  "_note": "Counts are for the rules-only extraction (no mock fixture yet). Re-check when fixtures are recorded at M9.",
+  "_note": "Counts are for mock mode, replaying the live fixture recorded from openai/gpt-oss-120b on Groq (low reasoning effort). Unchanged from the rules-only counts: the AI's reading agrees with the rules on every role.",
   "status": "ok",
   "complete": true,
-  "verdict_counts": {"verified": 12, "flagged": 1, "rejected": 1},
-  "check_counts": {"pass": 6, "fail": 2, "skipped": 0},
+  "verdict_counts": {
+    "verified": 12,
+    "flagged": 1,
+    "rejected": 1
+  },
+  "check_counts": {
+    "pass": 6,
+    "fail": 2,
+    "skipped": 0
+  },
   "key_verdicts": [
-    {"label": "Balance 03/10 Utility bill", "raw_text": "6,120.48", "verdict": "rejected",
-     "rule_id": "blamed_by_failed_check", "reason_contains": "6,111.48"},
-    {"label": "Balance 03/15 Transfer from savings", "raw_text": "6,611.48", "verdict": "flagged",
-     "rule_id": "consistent_with_corrected", "reason_contains": "consistent with the corrected line"},
-    {"label": "Closing balance", "raw_text": "5,999.08", "row_label": "Closing balance", "verdict": "verified", "coverage": "checked"}
+    {
+      "label": "Balance 03/10 Utility bill",
+      "raw_text": "6,120.48",
+      "verdict": "rejected",
+      "rule_id": "blamed_by_failed_check",
+      "reason_contains": "6,111.48"
+    },
+    {
+      "label": "Balance 03/15 Transfer from savings",
+      "raw_text": "6,611.48",
+      "verdict": "flagged",
+      "rule_id": "consistent_with_corrected",
+      "reason_contains": "consistent with the corrected line"
+    },
+    {
+      "label": "Closing balance",
+      "raw_text": "5,999.08",
+      "row_label": "Closing balance",
+      "verdict": "verified",
+      "coverage": "checked"
+    }
   ]
 }

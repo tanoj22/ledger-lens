@@ -87,7 +87,7 @@ def test_cost_added_instead_of_subtracted_is_flagged(tmp_path):
     rep = _run(tmp_path, _payload(groups))
     v, d = _at(rep, COST, C2025)
     assert d.verdict == "flagged" and d.rule_id == "role_disagreement"
-    assert "label says to subtract it, but it is added" in v.role_notes[0]
+    assert "The AI adds this row in Gross profit, but its label says to subtract it." == v.role_notes[0]
     _, gp = _at(rep, GP, C2025)
     assert gp.verdict != "verified"  # its sum fails with the wrong sign
 
@@ -98,7 +98,7 @@ def test_double_negative_is_flagged(tmp_path):
     rep = _run(tmp_path, _payload(groups))
     v, d = _at(rep, OTHER, C2024)
     assert d.rule_id == "role_disagreement"
-    assert "printed as negative and also subtracted" in v.role_notes[0]
+    assert "printed as negative, so subtracting it counts it as a positive" in v.role_notes[0]
 
 
 def test_subtracting_revenue_is_flagged(tmp_path):

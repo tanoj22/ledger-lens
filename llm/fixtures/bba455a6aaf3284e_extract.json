@@ -1,0 +1,170 @@
+{
+  "_note": "Live openai_compat openai/gpt-oss-120b output for annual_report_page.pdf.",
+  "tables": [
+    {
+      "id": "p1t1",
+      "page": 1,
+      "column_roles": [
+        "label",
+        "amount",
+        "amount"
+      ],
+      "row_roles": [
+        "header",
+        "header",
+        "line_item",
+        "line_item",
+        "line_item",
+        "line_item",
+        "line_item",
+        "line_item",
+        "subtotal",
+        "header",
+        "header",
+        "line_item",
+        "line_item",
+        "line_item",
+        "line_item",
+        "subtotal",
+        "total",
+        "header",
+        "header",
+        "header",
+        "line_item",
+        "line_item",
+        "line_item",
+        "line_item",
+        "line_item",
+        "subtotal",
+        "header",
+        "header",
+        "line_item",
+        "line_item",
+        "subtotal",
+        "total",
+        "header",
+        "header",
+        "header",
+        "line_item",
+        "line_item",
+        "line_item",
+        "total",
+        "total"
+      ],
+      "unit_multiplier": "1000000",
+      "sum_groups": [
+        {
+          "total_row": 8,
+          "components": [
+            {
+              "row": 2,
+              "sign": 1
+            },
+            {
+              "row": 3,
+              "sign": 1
+            },
+            {
+              "row": 4,
+              "sign": 1
+            },
+            {
+              "row": 5,
+              "sign": 1
+            },
+            {
+              "row": 6,
+              "sign": 1
+            },
+            {
+              "row": 7,
+              "sign": 1
+            }
+          ]
+        },
+        {
+          "total_row": 16,
+          "components": [
+            {
+              "row": 8,
+              "sign": 1
+            },
+            {
+              "row": 15,
+              "sign": 1
+            }
+          ]
+        },
+        {
+          "total_row": 25,
+          "components": [
+            {
+              "row": 20,
+              "sign": 1
+            },
+            {
+              "row": 21,
+              "sign": 1
+            },
+            {
+              "row": 22,
+              "sign": 1
+            },
+            {
+              "row": 23,
+              "sign": 1
+            },
+            {
+              "row": 24,
+              "sign": 1
+            }
+          ]
+        },
+        {
+          "total_row": 31,
+          "components": [
+            {
+              "row": 25,
+              "sign": 1
+            },
+            {
+              "row": 30,
+              "sign": 1
+            }
+          ]
+        },
+        {
+          "total_row": 39,
+          "components": [
+            {
+              "row": 36,
+              "sign": 1
+            },
+            {
+              "row": 37,
+              "sign": 1
+            },
+            {
+              "row": 38,
+              "sign": 1
+            }
+          ]
+        },
+        {
+          "total_row": 40,
+          "components": [
+            {
+              "row": 31,
+              "sign": 1
+            },
+            {
+              "row": 39,
+              "sign": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "values": []
+}

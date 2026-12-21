@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from core.pdf import IntakeResult, TableCandidate, table_candidates
 from core.schemas import (FINANCIAL_KINDS, ExtractedValue, ExtractionOut, SumGroup, Table,
                           TableOut, ValueOut)
+from core.numbers import parse_number
 from core.signs import sign_problem
 from llm import heuristic
 from llm.base import LLMProvider, call_validated
@@ -43,13 +44,19 @@ tables: one entry per table candidate that holds numbers. Use the candidate's id
     each {row, sign}. sign is 1 if the row is added and -1 if it is subtracted, for
     example revenue (1) and cost of revenue (-1) give gross profit. A figure printed in
     parentheses is already negative, so it is added with sign 1. A subtotal can be a
-    component of a later total.
-values: every number in the tables, plus numbers in the prose that state an amount.
+    component of a later total. Balance sheet example: total current assets = each current
+    asset row (1); total assets = total current assets (1) + total non-current assets (1);
+    total liabilities and equity = total liabilities (1) + total shareholders' equity (1).
+values: EVERY number in EVERY table cell, one entry per cell, none skipped, plus numbers in
+  the prose that state an amount. A table with numbers never has an empty values list.
+  A rate printed inside a label, like "Tax (8.25%)", is its own value: raw_text "8.25%",
+  the label cell's row and col, role tax_rate, kind rate.
   raw_text: copy the number exactly as printed, for example "$1,234.56" or "(320)".
   value: the number as a decimal string, sign included, scale words applied ("4.2 billion"
     -> "4200000000"), table unit multiplier NOT applied.
   page, location_kind ("table" or "text"), table_id/row/col for table cells (indices from
-    the candidate), label (the row label as printed), role, unit_multiplier,
+    the candidate), role, unit_multiplier,
+  label: the row label as printed, for prose values only; leave it out for table cells.
   kind: amount (money), quantity, rate (percent), date, identifier (invoice number,
     account number, phone) or other.
   confidence: 0 to 1, how sure you are of the role.
@@ -229,7 +236,9 @@ def _check(out: ExtractionOut, cands: list[TableCandidate], pages: int,
             page=v.page, table_id=v.table_id if v.location_kind == "table" else None,
             row=v.row if v.location_kind == "table" else None,
             col=v.col if v.location_kind == "table" else None,
-            role=v.role, role_confidence=v.confidence, label=v.label,
+            role=v.role, role_confidence=v.confidence,
+            label=(_row_label(c.rows[v.row], tables[v.table_id].column_roles)
+                   if v.location_kind == "table" else "") or v.label,
             location_kind=v.location_kind, role_notes=row_notes))
 
     for v in out.values:
@@ -247,9 +256,22 @@ def _check(out: ExtractionOut, cands: list[TableCandidate], pages: int,
                 missed += len(values) - before
         if missed and not skipped_tables:
             warnings.append(f"The AI left out {missed} figure{'s' if missed != 1 else ''} the "
-                            f"rules found in a table; they were added and flagged.")
+                            f"rules found in a table; "
+                            f"{'they were' if missed != 1 else 'it was'} added and flagged.")
     _check_signs(values, tables)
     return values, list(tables.values()), warnings
+
+
+def _row_label(row: list[str], column_roles: list[str]) -> str:
+    """The row's label as printed in the document, never the AI's wording: the
+    label column if there is one, else the first cell that is not a number.
+    Signs are checked against this text, so the AI cannot supply it."""
+    order = [i for i, r in enumerate(column_roles) if r == "label"] + list(range(len(row)))
+    for i in order:
+        cell = row[i].strip() if i < len(row) else ""
+        if cell and parse_number(cell) is None:
+            return " ".join(cell.split())
+    return ""
 
 
 def _check_signs(values: list[ExtractedValue], tables: dict[str, Table]) -> None:
@@ -265,8 +287,8 @@ def _check_signs(values: list[ExtractedValue], tables: dict[str, Table]) -> None
                     problem = sign_problem(v.label, v.value, comp.sign)
                     if problem:
                         verb = "adds" if comp.sign == 1 else "subtracts"
-                        v.role_notes.append(f"The AI {verb} this row in {total_label}, but "
-                                            f"{problem}.")
+                        v.role_notes.append(f"The AI {verb} this row in {total_label}, "
+                                            f"but {problem}.")
 
 
 _ROLE_KIND = {"quantity": "quantity", "tax_rate": "rate", "unit_price": "amount",

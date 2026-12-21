@@ -1,17 +1,49 @@
 {
-  "_note": "Counts are for the rules-only extraction (no mock fixture yet). Re-check when fixtures are recorded at M9.",
+  "_note": "Counts are for mock mode, replaying the live fixture recorded from openai/gpt-oss-120b on Groq (low reasoning effort). Unchanged from the rules-only counts: the AI's reading agrees with the rules on every role.",
   "status": "ok",
   "complete": true,
-  "verdict_counts": {"verified": 14, "flagged": 2, "rejected": 0},
-  "check_counts": {"pass": 6, "fail": 1, "skipped": 0},
+  "verdict_counts": {
+    "verified": 14,
+    "flagged": 2,
+    "rejected": 0
+  },
+  "check_counts": {
+    "pass": 6,
+    "fail": 1,
+    "skipped": 0
+  },
   "key_verdicts": [
-    {"label": "Line 2 quantity", "raw_text": "11", "verdict": "flagged",
-     "reason_contains": "line check failed, the subtotal confirms the amount, so the quantity or unit price is wrong"},
-    {"label": "Line 2 unit price", "raw_text": "$30.00", "verdict": "flagged",
-     "reason_contains": "line check failed, the subtotal confirms the amount, so the quantity or unit price is wrong"},
-    {"label": "Line 2 amount", "raw_text": "$360.00", "verdict": "verified", "coverage": "checked",
-     "rule_id": "corroborated_by_blame", "reason_contains": "Confirmed indirectly: the subtotal"},
-    {"label": "Subtotal", "raw_text": "$2,650.00", "verdict": "verified", "coverage": "checked"},
-    {"label": "Total", "raw_text": "$2,868.63", "verdict": "verified", "coverage": "checked"}
+    {
+      "label": "Line 2 quantity",
+      "raw_text": "11",
+      "verdict": "flagged",
+      "reason_contains": "line check failed, the subtotal confirms the amount, so the quantity or unit price is wrong"
+    },
+    {
+      "label": "Line 2 unit price",
+      "raw_text": "$30.00",
+      "verdict": "flagged",
+      "reason_contains": "line check failed, the subtotal confirms the amount, so the quantity or unit price is wrong"
+    },
+    {
+      "label": "Line 2 amount",
+      "raw_text": "$360.00",
+      "verdict": "verified",
+      "coverage": "checked",
+      "rule_id": "corroborated_by_blame",
+      "reason_contains": "Confirmed indirectly: the subtotal"
+    },
+    {
+      "label": "Subtotal",
+      "raw_text": "$2,650.00",
+      "verdict": "verified",
+      "coverage": "checked"
+    },
+    {
+      "label": "Total",
+      "raw_text": "$2,868.63",
+      "verdict": "verified",
+      "coverage": "checked"
+    }
   ]
 }

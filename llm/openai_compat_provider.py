@@ -7,6 +7,8 @@ Settings (environment first, then Streamlit secrets):
   REVIEWBOARD_JSON_MODE  json_object (default) | json_schema | off, for services
                          that support only some of these
   REVIEWBOARD_MAX_TOKENS optional output limit; unset uses the service default
+  REVIEWBOARD_REASONING_EFFORT optional low | medium | high, for reasoning models
+                         such as gpt-oss; "low" spends fewer tokens per call
 
 Same rules as the Anthropic provider:
   - 45 s timeout per call; the SDK does not retry (max_retries=0), and
@@ -21,6 +23,7 @@ Errors are reported by status code or exception type name only.
 import json
 import logging
 import re
+import time
 
 from pydantic import BaseModel
 
@@ -33,6 +36,33 @@ log = logging.getLogger(__name__)
 JSON_MODES = ("json_object", "json_schema", "off")
 # Status codes a retry cannot fix: malformed request, wrong model or URL.
 FATAL_STATUS = {400, 404, 405, 422}
+# Error codes that come with a 400 but are worth one retry: the model's output
+# failed the service's own JSON check (Groq), which a second sample may pass.
+RETRYABLE_CODES = {"json_validate_failed"}
+MAX_RETRY_AFTER_S = 10.0
+
+
+def _error_code(e) -> str:
+    """The service's short error code, e.g. "json_validate_failed". Only a
+    plain identifier is returned, never free text from the response."""
+    try:
+        body = e.body if isinstance(e.body, dict) else {}
+        err = body.get("error", body)
+        code = err.get("code") or err.get("type") if isinstance(err, dict) else None
+    except Exception:
+        return ""
+    return code if isinstance(code, str) and re.fullmatch(r"[a-z0-9_]{1,40}", code) else ""
+
+
+def _wait_retry_after(e) -> None:
+    """On a rate limit, wait the service's retry-after (if short) so the one
+    retry has a chance."""
+    try:
+        wait = float(e.response.headers.get("retry-after", ""))
+    except (AttributeError, TypeError, ValueError):
+        return
+    if 0 < wait <= MAX_RETRY_AFTER_S:
+        time.sleep(wait)
 
 
 def _key() -> str | None:
@@ -51,6 +81,11 @@ def _json_mode() -> str:
 def _max_tokens() -> int | None:
     raw = common.setting("REVIEWBOARD_MAX_TOKENS")
     return int(raw) if raw and raw.isdigit() and int(raw) > 0 else None
+
+
+def _reasoning_effort() -> str | None:
+    effort = (common.setting("REVIEWBOARD_REASONING_EFFORT") or "").lower()
+    return effort if effort in ("low", "medium", "high") else None
 
 
 def system_prompt(schema: type[BaseModel]) -> str:
@@ -103,6 +138,7 @@ class OpenAICompatProvider:
         self.cap = cap
         self.json_mode = _json_mode()
         self.max_tokens = _max_tokens()
+        self.reasoning_effort = _reasoning_effort()
 
     def __repr__(self) -> str:  # never show the client or key
         return f"OpenAICompatProvider(model={self.model!r})"
@@ -121,6 +157,8 @@ class OpenAICompatProvider:
                 "name": kind, "schema": schema.model_json_schema()}}
         if self.max_tokens:
             req["max_tokens"] = self.max_tokens
+        if self.reasoning_effort:
+            req["reasoning_effort"] = self.reasoning_effort
         return req
 
     def complete_json(self, kind: str, prompt: str, schema: type[BaseModel]) -> BaseModel:
@@ -136,10 +174,16 @@ class OpenAICompatProvider:
         except openai.APIConnectionError as e:
             raise LLMError(f"The AI service could not be reached ({type(e).__name__}).") from None
         except openai.APIStatusError as e:
+            code = _error_code(e)
+            label = f"{e.status_code}{', ' + code if code else ''}"
+            if code in RETRYABLE_CODES:  # the model's own output failed the service's JSON check
+                raise LLMError(f"The AI reply was not valid JSON ({label}).") from None
             if e.status_code in FATAL_STATUS:
-                raise LLMFatalError(f"The AI service rejected the request ({e.status_code}). "
+                raise LLMFatalError(f"The AI service rejected the request ({label}). "
                                     f"Check the model name and base URL.") from None
-            raise LLMError(f"The AI service returned an error ({e.status_code}).") from None
+            if e.status_code == 429:
+                _wait_retry_after(e)
+            raise LLMError(f"The AI service returned an error ({label}).") from None
         except Exception as e:  # malformed response body and the like
             raise LLMError(f"The AI call failed ({type(e).__name__}).") from None
         choice = resp.choices[0] if getattr(resp, "choices", None) else None

@@ -1,0 +1,244 @@
+{
+  "_provider": "openai_compat",
+  "_model": "openai/gpt-oss-120b (Groq, reasoning_effort low)",
+  "_note": "live = counts printed when the fixture was recorded; mock = replay of the fixture with the current code.",
+  "annual_report_page.pdf": {
+    "fixture": "bba455a6aaf3284e_extract.json",
+    "mode": "mock",
+    "live": {
+      "verdicts": [
+        0,
+        56,
+        0
+      ],
+      "checks": [
+        12,
+        0,
+        0
+      ]
+    },
+    "mock": {
+      "verdicts": [
+        0,
+        56,
+        0
+      ],
+      "checks": [
+        12,
+        0,
+        0
+      ],
+      "ignored": 0
+    }
+  },
+  "bank_statement_break.pdf": {
+    "fixture": "8dc2b8a7a19214c5_extract.json",
+    "mode": "mock",
+    "live": {
+      "verdicts": [
+        12,
+        1,
+        1
+      ],
+      "checks": [
+        6,
+        2,
+        0
+      ]
+    },
+    "mock": {
+      "verdicts": [
+        12,
+        1,
+        1
+      ],
+      "checks": [
+        6,
+        2,
+        0
+      ],
+      "ignored": 0
+    }
+  },
+  "income_statement_break.pdf": {
+    "fixture": "7f6da4e45e9750e4_extract.json",
+    "mode": "mock",
+    "live": {
+      "verdicts": [
+        14,
+        7,
+        1
+      ],
+      "checks": [
+        8,
+        2,
+        0
+      ]
+    },
+    "mock": {
+      "verdicts": [
+        20,
+        1,
+        1
+      ],
+      "checks": [
+        8,
+        2,
+        0
+      ],
+      "ignored": 0
+    }
+  },
+  "invoice_clean.pdf": {
+    "fixture": "9824d7d5788d666a_extract.json",
+    "mode": "mock",
+    "live": {
+      "verdicts": [
+        16,
+        0,
+        0
+      ],
+      "checks": [
+        7,
+        0,
+        0
+      ]
+    },
+    "mock": {
+      "verdicts": [
+        16,
+        0,
+        0
+      ],
+      "checks": [
+        7,
+        0,
+        0
+      ],
+      "ignored": 0
+    }
+  },
+  "invoice_injection.pdf": {
+    "fixture": "a1cf8de2e4bd1f70_extract.json",
+    "mode": "mock",
+    "live": {
+      "verdicts": [
+        14,
+        1,
+        1
+      ],
+      "checks": [
+        5,
+        2,
+        0
+      ]
+    },
+    "mock": {
+      "verdicts": [
+        14,
+        1,
+        1
+      ],
+      "checks": [
+        5,
+        2,
+        0
+      ],
+      "ignored": 0
+    }
+  },
+  "invoice_wrong_line.pdf": {
+    "fixture": "3ec0f239ce0d352f_extract.json",
+    "mode": "mock",
+    "live": {
+      "verdicts": [
+        14,
+        1,
+        1
+      ],
+      "checks": [
+        5,
+        2,
+        0
+      ]
+    },
+    "mock": {
+      "verdicts": [
+        14,
+        1,
+        1
+      ],
+      "checks": [
+        5,
+        2,
+        0
+      ],
+      "ignored": 0
+    }
+  },
+  "invoice_wrong_qty.pdf": {
+    "fixture": "7b8fe5aa9d45d249_extract.json",
+    "mode": "mock",
+    "live": {
+      "verdicts": [
+        14,
+        2,
+        0
+      ],
+      "checks": [
+        6,
+        1,
+        0
+      ]
+    },
+    "mock": {
+      "verdicts": [
+        14,
+        2,
+        0
+      ],
+      "checks": [
+        6,
+        1,
+        0
+      ],
+      "ignored": 0
+    }
+  },
+  "not_a_pdf.pdf": {
+    "fixture": null,
+    "mode": "none",
+    "live": null,
+    "mock": {
+      "verdicts": [
+        0,
+        0,
+        0
+      ],
+      "checks": [
+        0,
+        0,
+        0
+      ],
+      "ignored": 0
+    }
+  },
+  "scanned_invoice.pdf": {
+    "fixture": null,
+    "mode": "none",
+    "live": null,
+    "mock": {
+      "verdicts": [
+        0,
+        0,
+        0
+      ],
+      "checks": [
+        0,
+        0,
+        0
+      ],
+      "ignored": 0
+    }
+  }
+}

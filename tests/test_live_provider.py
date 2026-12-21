@@ -304,7 +304,7 @@ def test_compat_reply_in_code_fence_is_accepted(compat):
 @pytest.mark.parametrize("behavior,words", [("bad_json", "not valid JSON"),
                                             ("schema", "did not match the expected format"),
                                             ("length", "cut off"),
-                                            ("429", "returned an error (429)")])
+                                            ("429", "returned an error (429")])
 def test_compat_bad_reply_retries_once_then_rules(compat, behavior, words):
     api = compat(behavior)
     r = run(SAMPLE.read_bytes(), mode="live")
@@ -407,3 +407,21 @@ def test_badge_says_no_extraction_ran(name, monkeypatch):
     at.button(key=f"sample_{name}").click().run()
     assert "No extraction ran" in _all_text(at)
     assert "Mock" not in [m.value for m in at.markdown if "badge" in m.value]
+
+
+def test_compat_json_validate_failed_is_retried(compat, monkeypatch):
+    api = compat("401")
+    monkeypatch.setattr(api, "reply", lambda body, fmt: (400, {"error": {
+        "message": "Failed to generate JSON", "type": "invalid_request_error",
+        "code": "json_validate_failed"}}))
+    r = run(SAMPLE.read_bytes(), mode="live")
+    assert r.mode == "degraded" and api.hits == 2
+    assert any("not valid JSON (400, json_validate_failed)" in w for w in r.warnings)
+
+
+def test_compat_error_code_is_only_a_plain_label():
+    class E:
+        body = {"error": {"code": "Bearer sk-secret-key here"}}
+    assert oc._error_code(E()) == ""
+    E.body = {"error": {"code": "model_not_found"}}
+    assert oc._error_code(E()) == "model_not_found"

@@ -19,6 +19,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,6 +45,8 @@ class Recorder:
         self.saved: list[Path] = []
 
     def complete_json(self, kind, prompt, schema):
+        if kind != "extract":  # only extraction is replayed; save the tokens
+            raise LLMError("Not called while recording.")
         out = self.inner.complete_json(kind, prompt, schema)
         if kind == "extract":
             out = schema.model_validate(out)
@@ -64,6 +67,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("names", nargs="*")
     ap.add_argument("--model", help="model for this run (default: REVIEWBOARD_MODEL or "
                                      "the provider default)")
+    ap.add_argument("--pause", type=float, default=20,
+                    help="seconds between samples, for per-minute rate limits (default 20)")
+    ap.add_argument("--attempts", type=int, default=3,
+                    help="tries per sample when the service is rate limited (default 3)")
     ap.add_argument("--compare", action="store_true",
                     help="save no fixtures; compare live counts with the recorded fixtures")
     args = ap.parse_args(argv)
@@ -85,8 +92,14 @@ def main(argv: list[str]) -> int:
     for path in files:
         data = path.read_bytes()
         doc_hash = hashlib.sha256(data).hexdigest()
-        rec = live if args.compare else Recorder(live, doc_hash, path.name)
-        live_report = run(data, mode="live", provider=rec)
+        for attempt in range(1, args.attempts + 1):
+            rec = live if args.compare else Recorder(live, doc_hash, path.name)
+            live_report = run(data, mode="live", provider=rec)
+            limited = any("(429" in w for w in live_report.warnings)
+            if live_report.mode == "live" or not limited or attempt == args.attempts:
+                break
+            print(f"{path.name}: rate limited, waiting 60 s (attempt {attempt})")
+            time.sleep(60)
         mock_report = run(data, mode="mock")
         lc, mc = counts(live_report), counts(mock_report)
         same = {k: lc[k] == mc[k] for k in ("verdicts", "checks", "ignored")}
@@ -98,6 +111,8 @@ def main(argv: list[str]) -> int:
                               "live_warnings": live_report.warnings}
         print(path.name, json.dumps(lc), "| mock", json.dumps(mc),
               "| match" if all(same.values()) and verdicts_same else "| DIFFERENT")
+        if path != files[-1]:
+            time.sleep(args.pause)
     suffix = "_" + re.sub(r"[^A-Za-z0-9._-]", "_", live.model) if args.compare else ""
     out = ROOT / "llm" / "fixtures" / f"recording_report{suffix}.json"
     out.write_text(json.dumps(results, indent=2), encoding="utf-8")

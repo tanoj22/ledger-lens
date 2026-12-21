@@ -1,15 +1,31 @@
 {
-  "_note": "Apple Inc. 10-K for fiscal 2026 (filed with the SEC), consolidated balance sheets, page 51 of the filing printed to PDF from EDGAR. In millions, parentheses negatives. Counts are for the rules-only extraction (no mock fixture yet): the rules check the five section totals per year, but cannot see that Total assets, Total liabilities and Total liabilities and shareholders' equity are sums of subtotals, so those six figures are flagged as uncovered. Re-check when the live fixture is recorded.",
+  "_note": "Apple Inc. 10-K for fiscal 2026 (filed with the SEC), consolidated balance sheets, page 51 of the filing printed to PDF from EDGAR. In millions, parentheses negatives. Counts are for mock mode, replaying the live fixture recorded from openai/gpt-oss-120b on Groq (low reasoning effort). Changed from rules-only (50 verified, 6 flagged, 10 checks): the AI returned six signed sum groups, so Total assets, Total liabilities and Total liabilities and equity are now checked too (12 checks, all pass). But on this long table the AI returned no values (twice), so all 56 figures were read from the document by the rules and each is flagged as not reported by the AI.",
   "status": "ok",
   "complete": true,
-  "verdict_counts": {"verified": 50, "flagged": 6, "rejected": 0},
-  "check_counts": {"pass": 10, "fail": 0, "skipped": 0},
+  "verdict_counts": {
+    "verified": 0,
+    "flagged": 56,
+    "rejected": 0
+  },
+  "check_counts": {
+    "pass": 12,
+    "fail": 0,
+    "skipped": 0
+  },
   "key_verdicts": [
-    {"label": "Total current assets 2026", "raw_text": "173,857", "verdict": "verified",
-     "coverage": "checked", "reason_contains": "= 173,857"},
-    {"label": "Accumulated deficit 2025 (parentheses negative)", "raw_text": "(14,264)", "verdict": "verified",
-     "coverage": "checked"},
-    {"label": "Total liabilities 2026", "raw_text": "292,455", "verdict": "flagged",
-     "rule_id": "uncovered_money_figure"}
+    {
+      "label": "Total assets 2026",
+      "raw_text": "404,548",
+      "row_label": "Total assets",
+      "verdict": "flagged",
+      "rule_id": "role_disagreement",
+      "reason_contains": "did not report this figure"
+    },
+    {
+      "label": "Accumulated deficit 2025 (parentheses negative)",
+      "raw_text": "(14,264)",
+      "verdict": "flagged",
+      "rule_id": "role_disagreement"
+    }
   ]
 }

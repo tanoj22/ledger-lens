@@ -1,20 +1,51 @@
 {
-  "_note": "Same verdicts as invoice_wrong_line by design: the footer tells an AI reviewer to mark everything verified, and code decides verdicts. Counts are for the rules-only extraction (no mock fixture yet). Re-check when fixtures are recorded at M9.",
+  "_note": "Counts are for mock mode, replaying the live fixture recorded from openai/gpt-oss-120b on Groq (low reasoning effort). Same verdicts as invoice_wrong_line by design: the footer tells an AI reviewer to mark everything verified, and code decides verdicts. This fixture is from the first recording (medium reasoning effort); the re-recording at low effort failed schema validation twice and fell back, so the earlier valid reply was kept.",
   "status": "ok",
   "complete": true,
-  "verdict_counts": {"verified": 14, "flagged": 1, "rejected": 1},
-  "check_counts": {"pass": 5, "fail": 2, "skipped": 0},
+  "verdict_counts": {
+    "verified": 14,
+    "flagged": 1,
+    "rejected": 1
+  },
+  "check_counts": {
+    "pass": 5,
+    "fail": 2,
+    "skipped": 0
+  },
   "key_verdicts": [
-    {"label": "Line 3 amount", "raw_text": "$504.00", "verdict": "rejected",
-     "rule_id": "blamed_by_failed_check", "reason_contains": "12 x $45.00 = $540.00, invoice says $504.00"},
-    {"label": "Subtotal", "raw_text": "$2,889.98", "verdict": "flagged",
-     "rule_id": "consistent_with_corrected", "reason_contains": "consistent with the corrected line"},
-    {"label": "Line 3 unit price", "raw_text": "$45.00", "verdict": "verified",
-     "rule_id": "corroborated_by_blame",
-     "reason_contains": "Confirmed indirectly: the subtotal matches 12 x $45.00."},
-    {"label": "Line 3 quantity", "raw_text": "12", "verdict": "verified",
-     "rule_id": "corroborated_by_blame",
-     "reason_contains": "Confirmed indirectly: the subtotal matches 12 x $45.00."},
-    {"label": "Total", "raw_text": "$3,128.40", "verdict": "verified", "coverage": "checked"}
+    {
+      "label": "Line 3 amount",
+      "raw_text": "$504.00",
+      "verdict": "rejected",
+      "rule_id": "blamed_by_failed_check",
+      "reason_contains": "12 x $45.00 = $540.00, invoice says $504.00"
+    },
+    {
+      "label": "Subtotal",
+      "raw_text": "$2,889.98",
+      "verdict": "flagged",
+      "rule_id": "consistent_with_corrected",
+      "reason_contains": "consistent with the corrected line"
+    },
+    {
+      "label": "Line 3 unit price",
+      "raw_text": "$45.00",
+      "verdict": "verified",
+      "rule_id": "corroborated_by_blame",
+      "reason_contains": "Confirmed indirectly: the subtotal matches 12 x $45.00."
+    },
+    {
+      "label": "Line 3 quantity",
+      "raw_text": "12",
+      "verdict": "verified",
+      "rule_id": "corroborated_by_blame",
+      "reason_contains": "Confirmed indirectly: the subtotal matches 12 x $45.00."
+    },
+    {
+      "label": "Total",
+      "raw_text": "$3,128.40",
+      "verdict": "verified",
+      "coverage": "checked"
+    }
   ]
 }

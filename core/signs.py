@@ -37,11 +37,10 @@ def sign_problem(label: str, value: Decimal, sign: int) -> str | None:
     subtract = _says_subtract(label)
     if value < 0:
         if sign == -1 and not re.match(r"^\s*less\b", label, re.I):
-            return ("it is printed as negative and also subtracted, which would count it "
-                    "as a positive")
+            return "it is printed as negative, so subtracting it counts it as a positive"
         return None
     if subtract and sign == 1:
-        return "its label says to subtract it, but it is added"
+        return "its label says to subtract it"
     if sign == -1 and not subtract and not EITHER.search(label):
-        return "it is subtracted, but its label gives no reason to subtract it"
+        return "its label gives no reason to subtract it"
     return None
