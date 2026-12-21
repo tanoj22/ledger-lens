@@ -1,6 +1,8 @@
 {
   "status": "no_text_layer",
   "complete": true,
+  "status_reason_contains": "This page is an image. No numbers can be traced to text, so nothing is verified.",
   "verdict_counts": {"verified": 0, "flagged": 0, "rejected": 0},
+  "check_counts": {"pass": 0, "fail": 0, "skipped": 0},
   "key_verdicts": []
 }

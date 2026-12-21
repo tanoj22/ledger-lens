@@ -334,7 +334,9 @@ def _attribute_balance(roll: list[Check], g: Grid) -> None:
             a.blame = [a.target_id]
             b.blame = [a.target_id]
             a.detail += " The next row agrees with the corrected balance, so this balance is misprinted."
-            b.detail += " This follows from the misprinted balance on the previous row."
+            like = next(v for v in g.cells.values() if v.id == a.target_id)
+            b.detail += (f" From the corrected balance {fmt(a.expected, like)} it rolls forward, "
+                         f"so this balance is consistent with the corrected line.")
     for c in roll:
         if c.status == "fail" and not c.blame:
             c.detail += " Could not isolate which figure is wrong."

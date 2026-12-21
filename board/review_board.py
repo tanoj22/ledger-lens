@@ -1,0 +1,176 @@
+"""Review Board (code only). Turns source results and checks into verdicts.
+
+Pattern ported from renter-evidence-ledger/rules.py: the order and thresholds
+live in rules.yaml, each rule id maps to one function here, the config is
+validated on load, and the first matching rule wins per value.
+"""
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, model_validator
+
+from core.schemas import Check, ExtractedValue, Verdict
+
+RULES_FILE = Path(__file__).resolve().parent / "rules.yaml"
+
+
+class RuleSpec(BaseModel):
+    id: str
+    verdict: Literal["verified", "flagged", "rejected"]
+    coverage: Literal["checked", "source_only"] = "checked"
+
+
+class BoardConfig(BaseModel):
+    low_confidence_below: float
+    rules: list[RuleSpec]
+
+    @model_validator(mode="after")
+    def _every_rule_once(self) -> "BoardConfig":
+        ids = [r.id for r in self.rules]
+        if sorted(ids) != sorted(RULES):
+            raise ValueError(f"rules.yaml must list every rule exactly once: {sorted(RULES)}")
+        if self.rules[-1].verdict != "verified" or self.rules[-1].coverage != "source_only":
+            raise ValueError("the last rule must be the source_only fallback")
+        return self
+
+
+def load_config(path: Path = RULES_FILE) -> BoardConfig:
+    return BoardConfig.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+
+
+@dataclass
+class Facts:
+    """What the board knows about one value."""
+    value: ExtractedValue
+    checks: list[Check]  # every check that involves this value
+    cfg: BoardConfig
+
+    def where(self, status: str) -> list[Check]:
+        return [c for c in self.checks if c.status == status]
+
+
+Hit = tuple[list[str], list[str]] | None  # (reasons, check ids) when the rule matches
+
+
+def _ids(checks: list[Check]) -> list[str]:
+    return [c.id for c in checks]
+
+
+def _not_found(f: Facts) -> Hit:
+    v = f.value
+    if v.source_status in (None, "not_found"):
+        note = v.source_note or "Not checked against the document."
+        return [f"Not found in the document. {note}".strip()], []
+
+
+def _blamed(f: Facts) -> Hit:
+    cs = [c for c in f.where("fail") if f.value.id in c.blame]
+    if cs:
+        return [c.detail for c in cs], _ids(cs)
+
+
+def _not_isolated(f: Facts) -> Hit:
+    cs = [c for c in f.where("fail") if not c.blame and c.specialist != "crossref"]
+    if cs:
+        return [c.detail for c in cs], _ids(cs)
+
+
+def _crossref(f: Facts) -> Hit:
+    cs = [c for c in f.where("fail") if c.specialist == "crossref"]
+    if cs:
+        return [c.detail for c in cs], _ids(cs)
+
+
+def _consistent(f: Facts) -> Hit:
+    cs = [c for c in f.where("fail") if c.blame and c.target_id == f.value.id]
+    if cs:
+        return [c.detail for c in cs], _ids(cs)
+
+
+def _other_page(f: Facts) -> Hit:
+    if f.value.source_status == "found_other_page":
+        return [f.value.source_note], []
+
+
+def _ambiguous(f: Facts) -> Hit:
+    if f.value.ambiguous_format:
+        return [f"The format of {f.value.raw_text} is ambiguous: it could use a comma or a "
+                f"dot as the decimal point. It was read as {f.value.value}."], []
+
+
+def _rounding(f: Facts) -> Hit:
+    cs = [c for c in f.where("pass") if c.within_tolerance and c.target_id == f.value.id]
+    if cs:
+        return [f"{c.detail} Matches only within rounding (off by {abs(c.difference)})."
+                for c in cs], _ids(cs)
+
+
+def _low_conf(f: Facts) -> Hit:
+    c = f.value.role_confidence
+    if c is not None and c < f.cfg.low_confidence_below:
+        return [f"The extractor was unsure this is a {f.value.role or 'value'} "
+                f"(confidence {c:.2f})."], []
+
+
+def _skipped(f: Facts) -> Hit:
+    cs = f.where("skipped")
+    if cs:
+        return [f"A check could not run: {c.detail}" for c in cs], _ids(cs)
+
+
+def _checked(f: Facts) -> Hit:
+    cs = f.where("pass")
+    if cs:
+        return [c.detail for c in cs], _ids(cs)
+
+
+def _corroborated(f: Facts) -> Hit:
+    cs = [c for c in f.where("fail") if c.blame and f.value.id not in c.blame]
+    if cs:
+        return [f"{c.detail} The error was pinned on another figure; this one agrees "
+                f"with the check that isolated it." for c in cs], _ids(cs)
+
+
+def _source_only(f: Facts) -> Hit:
+    return ["Found in document. No arithmetic check applies."], []
+
+
+RULES: dict[str, Callable[[Facts], Hit]] = {
+    "not_found_in_source": _not_found,
+    "blamed_by_failed_check": _blamed,
+    "math_failed_not_isolated": _not_isolated,
+    "crossref_mismatch": _crossref,
+    "consistent_with_corrected": _consistent,
+    "found_other_page": _other_page,
+    "ambiguous_format": _ambiguous,
+    "within_rounding_tolerance": _rounding,
+    "low_role_confidence": _low_conf,
+    "check_skipped": _skipped,
+    "verified_checked": _checked,
+    "corroborated_by_blame": _corroborated,
+    "verified_source_only": _source_only,
+}
+
+
+def decide(values: list[ExtractedValue], checks: list[Check],
+           config: BoardConfig | None = None) -> list[Verdict]:
+    cfg = config or load_config()
+    involved: dict[str, list[Check]] = {v.id: [] for v in values}
+    for c in checks:
+        for vid in dict.fromkeys(c.value_ids + c.blame + ([c.target_id] if c.target_id else [])):
+            if vid in involved:
+                involved[vid].append(c)
+    out = []
+    for v in values:
+        facts = Facts(v, involved[v.id], cfg)
+        for spec in cfg.rules:
+            hit = RULES[spec.id](facts)
+            if hit is not None:
+                reasons, check_ids = hit
+                out.append(Verdict(value_id=v.id, verdict=spec.verdict, coverage=spec.coverage,
+                                   reasons=reasons, rule_id=spec.id, check_ids=check_ids))
+                break
+    return out

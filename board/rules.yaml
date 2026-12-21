@@ -1,0 +1,66 @@
+# Review Board rules. Evaluated in order for each value; the first rule that
+# matches decides the verdict. Every rule id must exist in review_board.py and
+# appear here exactly once. Thresholds live here, not in code.
+
+# The extractor's role confidence below this is "low" (AI output only; the
+# heuristic sets no confidence).
+low_confidence_below: 0.6
+
+rules:
+  - id: not_found_in_source
+    verdict: rejected
+    # The number is not in the document's text, or the extractor's value
+    # disagrees with its own text. Invented or misread.
+
+  - id: blamed_by_failed_check
+    verdict: rejected
+    # A math check failed beyond tolerance and blame points to this value.
+
+  - id: math_failed_not_isolated
+    verdict: flagged
+    # A math check involving this value failed and blame could not be isolated.
+
+  - id: crossref_mismatch
+    verdict: flagged
+    # A prose figure and its table cell disagree (cross-reference checker).
+
+  - id: consistent_with_corrected
+    verdict: flagged
+    # This is the printed figure a failed check compared against, and the
+    # failure was pinned on another value. It agrees with the corrected value
+    # but the document as printed does not add up to it.
+
+  - id: found_other_page
+    verdict: flagged
+
+  - id: ambiguous_format
+    verdict: flagged
+
+  - id: within_rounding_tolerance
+    verdict: flagged
+    # The figure a sum was compared against matches only within rounding
+    # tolerance, not exactly.
+
+  - id: low_role_confidence
+    verdict: flagged
+
+  - id: check_skipped
+    verdict: flagged
+    # A check involving this value could not run because an input is missing
+    # or was not found in the document.
+
+  - id: verified_checked
+    verdict: verified
+    coverage: checked
+    # Found in the document and at least one independent check passed.
+
+  - id: corroborated_by_blame
+    verdict: verified
+    coverage: checked
+    # An input to a failed check whose error was pinned on another value: the
+    # check that isolated the error relies on this value and agrees with it.
+
+  - id: verified_source_only
+    verdict: verified
+    coverage: source_only
+    # Found in the document. No arithmetic check applies.
