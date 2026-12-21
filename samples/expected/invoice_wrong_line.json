@@ -1,0 +1,12 @@
+{
+  "status": "ok",
+  "complete": false,
+  "verdict_counts": null,
+  "key_verdicts": [
+    {"label": "Line 3 amount", "raw_text": "$504.00", "verdict": "rejected",
+     "reason_contains": "12 x $45.00 = $540.00"},
+    {"label": "Subtotal", "raw_text": "$2,889.98", "verdict": "flagged",
+     "reason_contains": "consistent with the corrected line"},
+    {"label": "Total", "raw_text": "$3,128.40", "verdict": "verified"}
+  ]
+}

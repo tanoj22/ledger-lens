@@ -1,0 +1,12 @@
+{
+  "status": "ok",
+  "complete": false,
+  "verdict_counts": null,
+  "key_verdicts": [
+    {"label": "Line 3 amount", "raw_text": "$540.00", "verdict": "verified", "coverage": "checked"},
+    {"label": "Subtotal", "raw_text": "$2,889.98", "verdict": "verified", "coverage": "checked"},
+    {"label": "Tax", "raw_text": "$238.42", "verdict": "verified", "coverage": "checked"},
+    {"label": "Total", "raw_text": "$3,128.40", "verdict": "verified", "coverage": "checked"}
+  ],
+  "expect_no": ["rejected", "flagged"]
+}

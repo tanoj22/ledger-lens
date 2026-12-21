@@ -1,0 +1,7 @@
+{
+  "status": "rejected",
+  "complete": true,
+  "status_reason_contains": "not a PDF",
+  "verdict_counts": {"verified": 0, "flagged": 0, "rejected": 0},
+  "key_verdicts": []
+}

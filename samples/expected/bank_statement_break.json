@@ -1,0 +1,11 @@
+{
+  "status": "ok",
+  "complete": false,
+  "verdict_counts": null,
+  "key_verdicts": [
+    {"label": "Balance 03/10 Utility bill", "raw_text": "6,120.48", "verdict": "rejected",
+     "reason_contains": "6,111.48"},
+    {"label": "Closing balance", "raw_text": "5,999.08", "verdict": "verified"},
+    {"label": "Balance 03/15 Transfer from savings", "raw_text": "6,611.48", "verdict": "verified"}
+  ]
+}
