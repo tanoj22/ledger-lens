@@ -45,6 +45,8 @@ class ExtractedValue(BaseModel):
     location_kind: Literal["table", "text"]
     # Set by the source verifier (code), never by the extractor.
     source_status: SourceStatus | None = None
+    source_page: int | None = None  # page where the match was found
+    source_note: str = ""  # why a value was not found, or where else it was found
     decimals: int | None = None
     ambiguous_format: bool = False
 
