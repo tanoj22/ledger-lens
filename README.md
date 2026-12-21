@@ -9,7 +9,7 @@ Code makes every decision. The AI only proposes the structure of the tables and
 writes an optional plain-language summary, and code checks everything the AI
 returns before it is used.
 
-**Live app:** LIVE_URL
+**Live app:** https://theledgerlens.streamlit.app/
 
 A case-study prototype for MiraFlores AI. Tax forms (W-2, 1040, 1099, K-1) are
 out of scope on purpose.
@@ -277,3 +277,5 @@ TIME_SPENT_PLACEHOLDER
 - OCR for scanned pages, with OCR'd figures never verified on their own.
 - Cross-reference checker for figures quoted in prose.
 - Tables that continue across pages.
+- Tell account numbers (such as 1010 Checking) apart from amounts, so a chart of
+  accounts column is not read as money.
