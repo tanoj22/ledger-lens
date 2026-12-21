@@ -7,7 +7,7 @@ bbox is (x0, top, x1, bottom) in PDF points, origin at the top-left of the page
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 BBox = tuple[float, float, float, float]
 
@@ -98,3 +98,36 @@ class Report(BaseModel):
     verdicts: list[Verdict] = Field(default_factory=list)
     summary: str = ""
     warnings: list[str] = Field(default_factory=list)
+
+
+# ---------- extractor output (from the LLM or the heuristic) ----------
+# Same shape from both sources, so one validation path checks both.
+
+class TableOut(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    page: int
+    column_roles: list[ColumnRole]
+    row_roles: list[RowRole]
+    unit_multiplier: Decimal = Decimal(1)
+
+
+class ValueOut(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    raw_text: str
+    value: Decimal
+    page: int
+    location_kind: Literal["table", "text"]
+    table_id: str | None = None
+    row: int | None = None
+    col: int | None = None
+    label: str = ""
+    role: str | None = None
+    unit_multiplier: Decimal = Decimal(1)
+    confidence: float | None = Field(default=None, ge=0, le=1)
+
+
+class ExtractionOut(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    tables: list[TableOut] = Field(default_factory=list)
+    values: list[ValueOut] = Field(default_factory=list)

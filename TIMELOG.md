@@ -8,3 +8,4 @@
 | M3 Intake and token index | 01:42 | 01:44 | 2 | Rejects empty, non-PDF, oversize, password, zero pages, damaged; no_text_layer for scans; 3-page cap. 88 tests. |
 | M4 Math checker | 01:46 | 01:50 | 4 | Invoice, bank roll-forward and column-sum rules; blame for one wrong line or one misprinted balance. 106 tests. |
 | M5 Source verifier | 10:38 | 10:40 | 2 | Ported legacy match (difflib in place of rapidfuzz); exact, normalized, other page, not found; one token per value; bboxes attached. 126 tests. |
+| M6 Provider, mock, heuristic, extractor | 10:40 | 10:43 | 3 | Mock ported (keyed by sha256 + kind); retry once then heuristic; extractor output checked by code, never corrected. No fixtures yet, so samples run degraded until M9. 168 tests. |

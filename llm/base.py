@@ -1,0 +1,72 @@
+"""Provider interface, mode selection, and the one safe way to call a provider.
+
+Modes (env REVIEWBOARD_LLM_MODE): "live" | "mock". Default "mock".
+"degraded" is not a setting: it is what a run becomes when the provider fails
+and the heuristic takes over. The UI shows it as "Degraded (no AI, rules only)".
+"""
+import logging
+import os
+from typing import Protocol
+
+from pydantic import BaseModel, ValidationError
+
+log = logging.getLogger(__name__)
+
+MODES = ("live", "mock")
+
+
+class LLMError(RuntimeError):
+    """Provider unavailable, missing recording, timeout, refusal, or bad output."""
+
+
+class LLMProvider(Protocol):
+    name: str      # "live" or "mock", used as the run's mode when the call succeeds
+    retries: int   # extra attempts after a failure (live: 1, mock: 0)
+
+    def complete_json(self, kind: str, prompt: str, schema: type[BaseModel]) -> BaseModel: ...
+
+
+def get_mode() -> str:
+    mode = (os.getenv("REVIEWBOARD_LLM_MODE") or "mock").strip().lower()
+    return mode if mode in MODES else "mock"
+
+
+def get_provider(doc_hash: str, mode: str | None = None) -> LLMProvider | None:
+    """Provider for one document, or None when none can be built (then the
+    caller runs the heuristic). Never raises."""
+    mode = mode or get_mode()
+    try:
+        if mode == "live":
+            from llm.anthropic_provider import AnthropicProvider  # built at M9
+            return AnthropicProvider()
+        from llm.mock_provider import MockProvider
+        return MockProvider(doc_hash)
+    except Exception as e:  # missing key, missing module, bad config
+        log.warning("no provider for mode %s: %s", mode, e)
+        return None
+
+
+def call_validated(provider: LLMProvider | None, kind: str, prompt: str,
+                   schema: type[BaseModel]) -> tuple[BaseModel | None, str]:
+    """Call the provider and validate against schema. Retries per provider.
+
+    Returns (result, "") or (None, reason). A timeout, error, invalid JSON or
+    schema failure is a fallback trigger, never an exception to the user.
+    """
+    if provider is None:
+        return None, "No AI provider is available."
+    reason = ""
+    for _ in range(1 + max(0, getattr(provider, "retries", 0))):
+        try:
+            out = provider.complete_json(kind, prompt, schema)
+            if not isinstance(out, schema):
+                out = schema.model_validate(out)
+            return out, ""
+        except ValidationError as e:
+            reason = f"The AI response did not match the expected format ({e.error_count()} errors)."
+        except LLMError as e:
+            reason = str(e)
+        except Exception as e:  # SDK errors, timeouts, anything else
+            reason = f"The AI call failed ({type(e).__name__})."
+        log.warning("%s call failed: %s", kind, reason)
+    return None, reason

@@ -165,3 +165,40 @@ def render_page(data: bytes, page_no: int, dpi: int = 110) -> bytes | None:
 def unit_multiplier_for_page(text: str) -> Decimal:
     """Table-level multiplier from a header like '(in millions)'; 1 if none."""
     return detect_unit_multiplier(text) or Decimal(1)
+
+
+@dataclass
+class TableCandidate:
+    id: str          # "p1t1": page 1, first table
+    page: int
+    rows: list[list[str]]  # cells as printed; None cells become ""
+
+
+_TEXT_STRATEGY = {"vertical_strategy": "text", "horizontal_strategy": "text"}
+
+
+def table_candidates(data: bytes, pages: int) -> list[TableCandidate]:
+    """pdfplumber tables on the first `pages` pages. Ruled tables first; if a
+    page has none, the text-alignment strategy is tried (common in annual
+    reports). Never raises: a page that fails gives no candidates."""
+    out: list[TableCandidate] = []
+    try:
+        pdf = pdfplumber.open(io.BytesIO(data))
+    except Exception:
+        return out
+    with pdf:
+        for i in range(min(pages, len(pdf.pages))):
+            try:
+                page = pdf.pages[i]
+                tables = page.extract_tables() or page.extract_tables(_TEXT_STRATEGY)
+            except Exception:
+                log.exception("table extraction failed on page %d", i + 1)
+                continue
+            k = 0
+            for t in tables:
+                rows = [[(c or "").strip() for c in row] for row in t if row]
+                if len(rows) < 2 or not any(any(c for c in r) for r in rows):
+                    continue
+                k += 1
+                out.append(TableCandidate(id=f"p{i + 1}t{k}", page=i + 1, rows=rows))
+    return out
