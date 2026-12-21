@@ -8,7 +8,8 @@ from samples.generate_samples import main as generate
 
 SAMPLES = Path(__file__).parent.parent / "samples"
 NAMES = ["invoice_clean", "invoice_wrong_line", "invoice_wrong_qty", "invoice_injection",
-         "bank_statement_break", "income_statement_break", "annual_report_page",
+         "bank_statement_break", "income_statement_break", "balance_sheet_break",
+         "annual_report_page",
          "scanned_invoice", "not_a_pdf"]
 
 SUPPLIED = {"annual_report_page"}  # a real filing page, not generated

@@ -12,7 +12,8 @@ from core.schemas import Report
 from tests.structures import SAMPLES
 
 NAMES = ["invoice_clean", "invoice_wrong_line", "invoice_wrong_qty", "invoice_injection",
-         "bank_statement_break", "income_statement_break", "annual_report_page",
+         "bank_statement_break", "income_statement_break", "balance_sheet_break",
+         "annual_report_page",
          "scanned_invoice", "not_a_pdf"]
 
 
@@ -29,6 +30,7 @@ def test_sample_matches_expected(name):
     assert rep.status == exp["status"]
     if "status_reason_contains" in exp:
         assert exp["status_reason_contains"] in rep.status_reason
+    assert rep.extraction_note == exp.get("extraction_note", "")
     assert exp["complete"]
     counts = Counter(v.verdict for v in rep.verdicts)
     assert {k: counts.get(k, 0) for k in exp["verdict_counts"]} == exp["verdict_counts"]

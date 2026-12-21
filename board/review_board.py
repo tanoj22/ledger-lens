@@ -121,6 +121,16 @@ def _disagree(f: Facts) -> Hit:
         return list(f.value.role_notes) + [c.detail for c in failed], _ids(failed)
 
 
+def _omitted_inexact(f: Facts) -> Hit:
+    v = f.value
+    if v.from_rules and v.source_status != "found_exact":
+        how = {"found_normalized": "only after normalizing its format",
+               "found_other_page": "only on another page"}.get(v.source_status, "not exactly")
+        return [f"The AI did not report this figure. The rules read it from the table, but it "
+                f"matched the document {how}, so it is not verified on the rules' reading "
+                f"alone."], []
+
+
 def _uncovered(f: Facts) -> Hit:
     v = f.value
     if v.location_kind == "table" and v.kind == "amount" and not f.checks:
@@ -170,6 +180,7 @@ RULES: dict[str, Callable[[Facts], Hit]] = {
     "not_found_in_source": _not_found,
     "blamed_by_failed_check": _blamed,
     "suspect_input": _suspect,
+    "ai_omitted_inexact": _omitted_inexact,
     "math_failed_not_isolated": _not_isolated,
     "crossref_mismatch": _crossref,
     "consistent_with_corrected": _consistent,

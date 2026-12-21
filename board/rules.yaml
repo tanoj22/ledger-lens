@@ -31,6 +31,12 @@ rules:
     # Ahead of math_failed_not_isolated: a wrong role or sign is usually why
     # a check failed, so the reason names it, followed by the failed check.
 
+  - id: ai_omitted_inexact
+    verdict: flagged
+    # The AI did not report this figure; the rules read it from the table, but
+    # it matched the text only after normalizing (or on another page). Only an
+    # exact match lets a rules-read figure take the verdict its checks earn.
+
   - id: math_failed_not_isolated
     verdict: flagged
     # A math check involving this value failed and blame could not be isolated.

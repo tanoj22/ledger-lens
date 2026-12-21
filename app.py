@@ -28,6 +28,7 @@ SAMPLES = [
     ("Invoice with a wrong quantity", "invoice_wrong_qty.pdf"),
     ("Bank statement with a break", "bank_statement_break.pdf"),
     ("Income statement with a wrong subtotal", "income_statement_break.pdf"),
+    ("Balance sheet that does not balance", "balance_sheet_break.pdf"),
     ("Clean invoice", "invoice_clean.pdf"),
     ("Scanned invoice", "scanned_invoice.pdf"),
     ("Not a PDF", "not_a_pdf.pdf"),
@@ -87,6 +88,9 @@ def review(name: str, data: bytes, sample: bool = False) -> None:
     else:
         ss.live_runs += 1
         report = run(data, mode="live")
+        from llm.live_common import BUSY_MESSAGE, was_rate_limited
+        if report.mode == "degraded" and was_rate_limited(report.warnings):
+            note = BUSY_MESSAGE
     ss.runs += 1
     ss.result = {"name": name, "data": data, "report": report, "note": note}
     ss.selected, ss.selected_from, ss.page = None, None, 1
@@ -223,6 +227,8 @@ def show_report() -> None:
     left, right = st.columns([6, 5], gap="large")
     with right:
         st.markdown(report.summary)
+        if report.extraction_note:
+            st.warning(report.extraction_note)
         if report.ai_summary:
             st.markdown("**AI summary**")
             st.caption(report.ai_summary)

@@ -147,6 +147,68 @@ def run(values: list[ExtractedValue], tables: list[Table]) -> list[Check]:
             checks += _invoice(g)
         else:
             checks += _columns(g)
+        checks += _balance_identity(g)
+    return checks
+
+
+# ---------- balance sheet identity ----------
+
+_TOTAL_ASSETS = re.compile(r"^total assets$", re.I)
+_TOTAL_LE = re.compile(r"^total liabilities\b.*\b(equity|deficit)\b", re.I)
+_TOTAL_L = re.compile(r"^total liabilities$", re.I)
+_TOTAL_E = re.compile(r"^total (\S+ )?(equity|deficit)$", re.I)
+
+
+def _norm_label(text: str) -> str:
+    return " ".join(text.replace("\u2019", "'").split()).rstrip(":").strip()
+
+
+def _find_row(g: Grid, pattern: re.Pattern) -> int | None:
+    rows = sorted({r for r, _ in g.cells})
+    hits = [r for r in rows if pattern.search(_norm_label(g.label(r)))]
+    return hits[-1] if hits else None
+
+
+def _balance_identity(g: Grid) -> list[Check]:
+    """Total assets = total liabilities and equity, per numeric column. Found by
+    the printed labels (code, not the AI), so it runs whatever the extractor
+    said about sum groups. Uses the combined row if printed, else total
+    liabilities + total equity. A failure cannot be pinned on one side."""
+    ta_row = _find_row(g, _TOTAL_ASSETS)
+    if ta_row is None:
+        return []
+    le_row = _find_row(g, _TOTAL_LE)
+    l_row, e_row = _find_row(g, _TOTAL_L), _find_row(g, _TOTAL_E)
+    checks: list[Check] = []
+    for col in _numeric_cols(g):
+        ta = g.cells.get((ta_row, col))
+        if ta is None:
+            continue
+        if le_row is not None and (le_row, col) in g.cells:
+            parts = [g.cells[(le_row, col)]]
+        elif l_row is not None and e_row is not None and (l_row, col) in g.cells \
+                and (e_row, col) in g.cells:
+            parts = [g.cells[(l_row, col)], g.cells[(e_row, col)]]
+        else:
+            continue
+        cid = f"balance_identity:{g.table.id}:c{col}"
+        why = _unusable_reason(parts + [ta])
+        if why:
+            checks.append(_skipped("balance_identity", cid, parts,
+                                   f"Total assets, liabilities or equity is {why}.", ta))
+            continue
+        expected = sum(absval(v) for v in parts)
+        tol = len(parts) * max(half_unit(v) for v in parts + [ta])
+        side = ("total liabilities and equity" if len(parts) == 1
+                else "total liabilities plus total equity")
+        c = _compare("balance_identity", cid, parts, ta, expected, tol,
+                     f"Balance sheet balances: total assets {fmt(absval(ta), ta)} equal "
+                     f"{side} {fmt(expected, ta)}.",
+                     f"The balance sheet does not balance: total assets are "
+                     f"{fmt(absval(ta), ta)} but {side} is {fmt(expected, ta)}, a difference "
+                     f"of {fmt(abs(absval(ta) - expected), ta)}. Could not isolate which side "
+                     f"is wrong.")
+        checks.append(c)
     return checks
 
 
@@ -482,7 +544,13 @@ def _columns(g: Grid) -> list[Check]:
                         c = _signed_sum("sum_column", cid, g, r,
                                         [(x, default_sign(x.label, x.value)) for x in segment], v)
                         if c.status == "fail":
-                            c.detail += " Could not isolate which component is wrong."
+                            # The rules guessed which rows make up this total. A
+                            # miss may be the guess, not the document: say so.
+                            c.detail = (f"{g.label(r)}: the rows since the previous total add "
+                                        f"up to {fmt(c.expected, v)}, but the document says "
+                                        f"{fmt(absval(v), v)}. Without the document's structure "
+                                        f"the rules cannot tell whether a figure is wrong or "
+                                        f"this total also includes other rows.")
                         checks.append(c)
                 segment, missing = [], False
     return checks

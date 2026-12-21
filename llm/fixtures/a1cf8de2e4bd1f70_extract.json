@@ -37,7 +37,7 @@
       "role": "quantity",
       "kind": "quantity",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$150.00",
@@ -51,7 +51,7 @@
       "role": "unit_price",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$1,500.00",
@@ -65,7 +65,7 @@
       "role": "amount",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "2",
@@ -79,7 +79,7 @@
       "role": "quantity",
       "kind": "quantity",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$299.99",
@@ -93,7 +93,7 @@
       "role": "unit_price",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$599.98",
@@ -107,7 +107,7 @@
       "role": "amount",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "12",
@@ -121,7 +121,7 @@
       "role": "quantity",
       "kind": "quantity",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$45.00",
@@ -135,7 +135,7 @@
       "role": "unit_price",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$504.00",
@@ -149,7 +149,7 @@
       "role": "amount",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "1",
@@ -163,7 +163,7 @@
       "role": "quantity",
       "kind": "quantity",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$250.00",
@@ -177,7 +177,7 @@
       "role": "unit_price",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$250.00",
@@ -191,7 +191,7 @@
       "role": "amount",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$2,889.98",
@@ -205,7 +205,7 @@
       "role": "subtotal",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "8.25%",
@@ -219,7 +219,7 @@
       "role": "tax_rate",
       "kind": "rate",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$238.42",
@@ -233,7 +233,7 @@
       "role": "tax",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     },
     {
       "raw_text": "$3,128.40",
@@ -247,7 +247,7 @@
       "role": "total",
       "kind": "amount",
       "unit_multiplier": "1",
-      "confidence": null
+      "confidence": 1.0
     }
   ]
 }

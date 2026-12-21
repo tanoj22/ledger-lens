@@ -1,0 +1,634 @@
+{
+  "_note": "Live openai_compat openai/gpt-oss-120b output for balance_sheet_break.pdf.",
+  "tables": [
+    {
+      "id": "p1t1",
+      "page": 1,
+      "column_roles": [
+        "label",
+        "amount",
+        "amount"
+      ],
+      "row_roles": [
+        "header",
+        "header",
+        "header",
+        "line_item",
+        "line_item",
+        "line_item",
+        "subtotal",
+        "line_item",
+        "line_item",
+        "line_item",
+        "subtotal",
+        "header",
+        "line_item",
+        "line_item",
+        "subtotal",
+        "line_item",
+        "subtotal",
+        "header",
+        "line_item",
+        "line_item",
+        "line_item",
+        "subtotal",
+        "subtotal"
+      ],
+      "unit_multiplier": "1",
+      "sum_groups": [
+        {
+          "total_row": 6,
+          "components": [
+            {
+              "row": 3,
+              "sign": 1
+            },
+            {
+              "row": 4,
+              "sign": 1
+            },
+            {
+              "row": 5,
+              "sign": 1
+            }
+          ]
+        },
+        {
+          "total_row": 10,
+          "components": [
+            {
+              "row": 6,
+              "sign": 1
+            },
+            {
+              "row": 9,
+              "sign": 1
+            }
+          ]
+        },
+        {
+          "total_row": 14,
+          "components": [
+            {
+              "row": 12,
+              "sign": 1
+            },
+            {
+              "row": 13,
+              "sign": 1
+            }
+          ]
+        },
+        {
+          "total_row": 16,
+          "components": [
+            {
+              "row": 14,
+              "sign": 1
+            },
+            {
+              "row": 15,
+              "sign": 1
+            }
+          ]
+        },
+        {
+          "total_row": 21,
+          "components": [
+            {
+              "row": 18,
+              "sign": 1
+            },
+            {
+              "row": 19,
+              "sign": 1
+            },
+            {
+              "row": 20,
+              "sign": 1
+            }
+          ]
+        },
+        {
+          "total_row": 22,
+          "components": [
+            {
+              "row": 16,
+              "sign": 1
+            },
+            {
+              "row": 21,
+              "sign": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "raw_text": "4,210",
+      "value": "4210",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 3,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "3,880",
+      "value": "3880",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 3,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "2,950",
+      "value": "2950",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 4,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "2,640",
+      "value": "2640",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 4,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "1,730",
+      "value": "1730",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 5,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "1,910",
+      "value": "1910",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 5,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "8,890",
+      "value": "8890",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 6,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "8,430",
+      "value": "8430",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 6,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "6,400",
+      "value": "6400",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 7,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "6,100",
+      "value": "6100",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 7,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "2,150",
+      "value": "2150",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 8,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "1,870",
+      "value": "1870",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 8,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "4,250",
+      "value": "4250",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 9,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "4,230",
+      "value": "4230",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 9,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "13,140",
+      "value": "13140",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 10,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "12,660",
+      "value": "12660",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 10,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "2,310",
+      "value": "2310",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 12,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "2,180",
+      "value": "2180",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 12,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "940",
+      "value": "940",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 13,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "870",
+      "value": "870",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 13,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "3,250",
+      "value": "3250",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 14,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "3,050",
+      "value": "3050",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 14,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "3,600",
+      "value": "3600",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 15,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "3,900",
+      "value": "3900",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 15,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "6,850",
+      "value": "6850",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 16,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "6,950",
+      "value": "6950",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 16,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "1,500",
+      "value": "1500",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 18,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "1,500",
+      "value": "1500",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 18,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "4,970",
+      "value": "4970",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 19,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "4,510",
+      "value": "4510",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 19,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "(300)",
+      "value": "-300",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 20,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "(300)",
+      "value": "-300",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 20,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "6,170",
+      "value": "6170",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 21,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "5,710",
+      "value": "5710",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 21,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "13,020",
+      "value": "13020",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 22,
+      "col": 1,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    },
+    {
+      "raw_text": "12,660",
+      "value": "12660",
+      "page": 1,
+      "location_kind": "table",
+      "table_id": "p1t1",
+      "row": 22,
+      "col": 2,
+      "label": "",
+      "role": "amount",
+      "kind": "amount",
+      "unit_multiplier": "1",
+      "confidence": 1.0
+    }
+  ]
+}

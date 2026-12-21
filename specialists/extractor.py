@@ -7,7 +7,8 @@ candidates. Code then checks the proposal before anything uses it:
   - every table value must point at a real (row, col) of its table
   - duplicates of the same cell are dropped
 Dropped items become warnings. Code also compares the AI's roles with the
-rules' reading (see _reconcile), adds back figures the AI left out, and checks
+rules' reading (see _reconcile), adds back figures the AI left out (marked
+from_rules), and checks
 each sum group's signs against the labels. Each disagreement flags the value. Values themselves are NOT corrected here: a
 misread number goes on to the source verifier, which rejects it.
 
@@ -107,7 +108,8 @@ _DEFAULT_ROWS = {"line_item", "transaction"}  # the rules' default for a row wit
 _NO_OPINION_COLS = {"other", "label"}
 
 
-def _reconcile(t: Table, rules: TableOut | None) -> tuple[dict[int, str], dict[int, str]]:
+def _reconcile(t: Table, rules: TableOut | None, given_cols: int | None = None,
+               given_rows: int | None = None) -> tuple[dict[int, str], dict[int, str]]:
     """Compare the AI's roles with the rules' roles for one table. Where the
     rules have keyword evidence (a header like "Qty", a label like "Subtotal"),
     or the AI left a numbered row out of the checks, the rules' role is used
@@ -121,18 +123,23 @@ def _reconcile(t: Table, rules: TableOut | None) -> tuple[dict[int, str], dict[i
     for c, ai in enumerate(t.column_roles):
         rr = rules.column_roles[c] if c < len(rules.column_roles) else "other"
         if rr not in _NO_OPINION_COLS and ai != rr:
-            col_notes[c] = (f"The AI read this column as {ai.replace('_', ' ')}, but its "
-                            f"header says {rr.replace('_', ' ')}. The header's reading was "
-                            f"used.")
+            said = ("gave no role for this column" if given_cols is not None and c >= given_cols
+                    else f"read this column as {ai.replace('_', ' ')}")
+            col_notes[c] = (f"The AI {said}, but its header says {rr.replace('_', ' ')}. "
+                            f"The header's reading was used.")
             t.column_roles[c] = rr
     for r, ai in enumerate(t.row_roles):
         rr = rules.row_roles[r] if r < len(rules.row_roles) else "other"
+        silent = given_rows is not None and r >= given_rows
         if rr in _KEYWORD_ROWS and _SAME_ROW.get(ai, ai) != _SAME_ROW.get(rr, rr):
-            row_notes[r] = (f"The AI read this row as {ai.replace('_', ' ')}, but its label "
-                            f"says {rr.replace('_', ' ')}. The label's reading was used.")
+            said = ("gave no role for this row" if silent
+                    else f"read this row as {ai.replace('_', ' ')}")
+            row_notes[r] = (f"The AI {said}, but its label says {rr.replace('_', ' ')}. "
+                            f"The label's reading was used.")
             t.row_roles[r] = rr
         elif rr in _DEFAULT_ROWS and ai in ("other", "header"):
-            row_notes[r] = (f"The AI left this row out of the checks (as {ai}), but it holds "
+            row_notes[r] = (f"The AI left this row out of the checks "
+                            f"({'no role given' if silent else 'as ' + ai}), but it holds "
                             f"figures the rules read as a {rr.replace('_', ' ')}. It was "
                             f"checked as a {rr.replace('_', ' ')}.")
             t.row_roles[r] = rr
@@ -180,7 +187,8 @@ def _check(out: ExtractionOut, cands: list[TableCandidate], pages: int,
         table = Table(id=t.id, page=t.page, column_roles=col_roles, row_roles=row_roles,
                       unit_multiplier=t.unit_multiplier,
                       sum_groups=_groups(t, n_rows, warnings))
-        notes[t.id] = ({}, {}) if from_rules else _reconcile(table, rule_tables.get(t.id))
+        notes[t.id] = ({}, {}) if from_rules else _reconcile(
+            table, rule_tables.get(t.id), len(t.column_roles), len(t.row_roles))
         tables[t.id] = table
 
     for t in out.tables:
@@ -190,13 +198,12 @@ def _check(out: ExtractionOut, cands: list[TableCandidate], pages: int,
             if t.id not in tables:
                 add_table(t, from_rules=True)
                 skipped_tables.add(t.id)
-                warnings.append(f"The AI skipped table {t.id}; the rules read it instead.")
 
     values: list[ExtractedValue] = []
     seen: set[tuple] = set()
     text_n = 0
 
-    def add_value(v: ValueOut, extra_note: str = "") -> None:
+    def add_value(v: ValueOut, from_rules: bool = False) -> None:
         nonlocal text_n
         if not (1 <= v.page <= pages):
             warnings.append(f"Dropped {v.raw_text}: page {v.page} was not processed.")
@@ -218,8 +225,6 @@ def _check(out: ExtractionOut, cands: list[TableCandidate], pages: int,
             mult = t.unit_multiplier  # one multiplier per table, set by the table
             col_n, row_n = notes.get(t.id, ({}, {}))
             row_notes = [n for n in (col_n.get(v.col), row_n.get(v.row)) if n]
-            if t.id in skipped_tables:
-                extra_note = extra_note or "The AI skipped this table; the rules read it."
         else:
             text_n += 1
             vid = f"p{v.page}.text{text_n}"
@@ -228,8 +233,6 @@ def _check(out: ExtractionOut, cands: list[TableCandidate], pages: int,
         if note:
             warnings.append(note)
             row_notes.append(note)
-        if extra_note:
-            row_notes.append(extra_note)
         values.append(ExtractedValue(
             id=vid, raw_text=v.raw_text, value=v.value, kind=kind,
             unit_multiplier=mult if v.role != "tax_rate" else 1,
@@ -239,25 +242,19 @@ def _check(out: ExtractionOut, cands: list[TableCandidate], pages: int,
             role=v.role, role_confidence=v.confidence,
             label=(_row_label(c.rows[v.row], tables[v.table_id].column_roles)
                    if v.location_kind == "table" else "") or v.label,
-            location_kind=v.location_kind, role_notes=row_notes))
+            location_kind=v.location_kind, role_notes=row_notes,
+            from_rules=from_rules or (v.table_id in skipped_tables)))
 
     for v in out.values:
         add_value(v)
     if rules is not None:
         # Figures the rules found in a table that the AI did not report. Leaving
-        # a number out must not keep it from review.
-        missed = 0
+        # a number out must not keep it from review: the rules' reading is added
+        # and marked, and the board decides how far to trust it.
         for v in rules.values:
             key = (v.table_id, v.row, v.col, v.role == "tax_rate")
             if v.table_id in tables and key not in seen and (v.kind or "amount") in FINANCIAL_KINDS:
-                before = len(values)
-                add_value(v, "" if v.table_id in skipped_tables else
-                          "The AI did not report this figure; the rules found it in the table.")
-                missed += len(values) - before
-        if missed and not skipped_tables:
-            warnings.append(f"The AI left out {missed} figure{'s' if missed != 1 else ''} the "
-                            f"rules found in a table; "
-                            f"{'they were' if missed != 1 else 'it was'} added and flagged.")
+                add_value(v, from_rules=True)
     _check_signs(values, tables)
     return values, list(tables.values()), warnings
 

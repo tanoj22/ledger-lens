@@ -1,0 +1,38 @@
+{
+  "_note": "Counts are for mock mode, replaying the live fixture recorded from openai/gpt-oss-120b on Groq (low reasoning effort). Synthetic balance sheet that does not balance in 2025 (retained earnings understated by 120; every printed total adds up as printed). The balance identity check catches it: total assets 13,140 vs total liabilities and equity 13,020, both flagged, side not isolated. 2024 balances. The AI's reading missed the PP&E net group (cost less accumulated depreciation), so those 4 figures are flagged as uncovered.",
+  "status": "ok",
+  "complete": true,
+  "verdict_counts": {
+    "verified": 30,
+    "flagged": 6,
+    "rejected": 0
+  },
+  "check_counts": {
+    "pass": 13,
+    "fail": 1,
+    "skipped": 0
+  },
+  "key_verdicts": [
+    {
+      "label": "Total assets 2025",
+      "raw_text": "13,140",
+      "verdict": "flagged",
+      "rule_id": "math_failed_not_isolated",
+      "reason_contains": "a difference of 120"
+    },
+    {
+      "label": "Total liabilities and equity 2025",
+      "raw_text": "13,020",
+      "verdict": "flagged",
+      "rule_id": "math_failed_not_isolated",
+      "reason_contains": "does not balance"
+    },
+    {
+      "label": "Total assets 2024",
+      "raw_text": "12,660",
+      "row_label": "Total assets",
+      "verdict": "verified",
+      "coverage": "checked"
+    }
+  ]
+}

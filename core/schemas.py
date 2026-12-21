@@ -51,6 +51,9 @@ class ExtractedValue(BaseModel):
     # Set by the extractor (code) when the AI and the rules disagree about this
     # value's role, kind or sign, or the AI left it out. Each note flags it.
     role_notes: list[str] = Field(default_factory=list)
+    # True when the AI did not report this figure and the rules read it from
+    # the table instead (set by the extractor).
+    from_rules: bool = False
     # Set by the source verifier (code), never by the extractor.
     source_status: SourceStatus | None = None
     source_page: int | None = None  # page where the match was found
@@ -125,7 +128,9 @@ class Report(BaseModel):
     # Numbers that are not financial figures (dates, identifiers): no verdict.
     ignored: list[ExtractedValue] = Field(default_factory=list)
     summary: str = ""  # template summary, always present for a reviewed file
-    ai_summary: str = ""  # live mode only, kept only if every number in it is grounded
+    ai_summary: str = ""
+    # Shown under the summary when the AI left figures out and the rules read them.
+    extraction_note: str = ""  # live mode only, kept only if every number in it is grounded
     warnings: list[str] = Field(default_factory=list)
 
 

@@ -54,18 +54,20 @@ def test_wrong_line_left_out_is_added_back_and_rejected(tmp_path):
     rep = _run(tmp_path, p)
     vs = _verdicts(rep)
     assert vs[(LINE3, 3)].verdict == "rejected"
-    assert any("left out 3 figures" in w for w in rep.warnings)
+    assert rep.extraction_note == ("AI extraction was incomplete. 3 figures were read by rules "
+                                   "and checked by code.")
     v = next(v for v in rep.values if (v.row, v.col) == (LINE3, 1))
-    assert "did not report this figure" in v.role_notes[0]
+    assert v.from_rules and v.source_status == "found_exact"
 
 
 def test_skipped_table_is_read_by_the_rules(tmp_path):
     rep = _run(tmp_path, {"tables": [], "values": []})
+    base = run((SAMPLES / "invoice_wrong_line.pdf").read_bytes(), use_provider=False)
     assert rep.mode == "mock"
-    assert any("skipped table" in w for w in rep.warnings)
-    vs = _verdicts(rep)
-    assert vs[(LINE3, 3)].verdict == "rejected"
-    assert not any(d.verdict == "verified" for d in rep.verdicts)  # every figure flagged at least
+    assert rep.extraction_note.startswith("AI extraction was incomplete. 16 figures")
+    # Read by the rules with exact matches: the checks decide, as in a rules-only run.
+    assert [(d.verdict, d.rule_id) for d in rep.verdicts] == [(d.verdict, d.rule_id)
+                                                              for d in base.verdicts]
 
 
 def test_amount_column_renamed_uses_the_header(tmp_path):

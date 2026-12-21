@@ -19,6 +19,13 @@ SYSTEM = (
 )
 
 CAP_MESSAGE = "Today's AI limit for this app is used up, so this file was checked with rules only."
+BUSY_MESSAGE = "The AI service is busy. Checked with rules only. Try again in a minute."
+
+
+def was_rate_limited(warnings: list[str]) -> bool:
+    """True when the AI fell back because the service answered 429 (both
+    providers put the status code in their error message)."""
+    return any("rules only" in w and "(429" in w for w in warnings)
 
 
 class DailyCap:

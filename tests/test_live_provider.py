@@ -425,3 +425,27 @@ def test_compat_error_code_is_only_a_plain_label():
     assert oc._error_code(E()) == ""
     E.body = {"error": {"code": "model_not_found"}}
     assert oc._error_code(E()) == "model_not_found"
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_ui_rate_limited_upload_says_busy(provider, monkeypatch):
+    monkeypatch.setattr(common, "DAILY_CAP", common.DailyCap(200))
+    api = FakeAPI("429")
+    try:
+        _configure(monkeypatch, provider, api.url)
+        at = _upload(AppTest.from_file(APP, default_timeout=30).run(), SAMPLE)
+    finally:
+        api.close()
+    assert not at.exception and api.hits == 2  # one retry, then rules only
+    rep = at.session_state.result["report"]
+    assert rep.mode == "degraded" and sum(d.verdict == "rejected" for d in rep.verdicts) == 1
+    assert common.BUSY_MESSAGE in [i.value for i in at.info]
+    assert common.BUSY_MESSAGE == ("The AI service is busy. Checked with rules only. "
+                                   "Try again in a minute.")
+    assert "Degraded (no AI, rules only)" in _all_text(at)
+
+
+def test_other_failures_do_not_say_busy(compat):
+    compat("bad_json")
+    at = _upload(AppTest.from_file(APP, default_timeout=30).run(), SAMPLE)
+    assert common.BUSY_MESSAGE not in [i.value for i in at.info]

@@ -86,3 +86,13 @@ def test_app_keeps_no_user_data_at_module_level():
              for t in node.targets if isinstance(t, ast.Name)]
     # Only constants (upper case) and the logger live at module level.
     assert all(n.isupper() or n == "log" for n in names), names
+
+
+def test_extraction_note_shows_under_the_summary(monkeypatch):
+    monkeypatch.setenv("REVIEWBOARD_LLM_MODE", "mock")
+    at = _sample(_open(), "annual_report_page.pdf")
+    assert not at.exception
+    note = "AI extraction was incomplete. 56 figures were read by rules and checked by code."
+    assert [w.value for w in at.warning] == [note]
+    md = [m.value for m in at.markdown]
+    assert any(m.startswith("Reviewed") for m in md)

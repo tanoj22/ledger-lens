@@ -168,6 +168,55 @@ def build_income_statement(path: Path) -> None:
     doc.build(story)
 
 
+def build_balance_sheet(path: Path) -> None:
+    """A synthetic balance sheet (in thousands) that does not balance in 2025:
+    retained earnings is understated by 120, and every printed total is the
+    true sum of what is printed above it, so each section adds up and only the
+    identity total assets = total liabilities and equity fails (13,140 vs
+    13,020). 2024 balances. Includes a "Less:" row (subtracted) and treasury
+    stock in parentheses (a negative that is added)."""
+    styles = getSampleStyleSheet()
+    doc = SimpleDocTemplate(str(path), pagesize=LETTER, title="Balance sheet",
+                            leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=inch)
+
+    def n(x: int) -> str:
+        return f"({abs(x):,})" if x < 0 else f"{x:,}"
+    cols = {}
+    for year, cash, ar, inv, ppe, dep, ap, accr, debt, stock, treasury, gap in (
+            ("2025", 4210, 2950, 1730, 6400, 2150, 2310, 940, 3600, 1500, -300, 120),
+            ("2024", 3880, 2640, 1910, 6100, 1870, 2180, 870, 3900, 1500, -300, 0)):
+        tca = cash + ar + inv
+        ppe_net = ppe - dep
+        ta = tca + ppe_net
+        tcl = ap + accr
+        tl = tcl + debt
+        retained = ta - tl - stock - treasury - gap  # gap: the understatement
+        te = stock + retained + treasury
+        cols[year] = [None, None, cash, ar, inv, tca, ppe, dep, ppe_net, ta, None, ap, accr, tcl,
+                      debt, tl, None, stock, retained, treasury, te, tl + te]
+    labels = ["ASSETS", "Current assets:", "Cash and cash equivalents", "Accounts receivable",
+              "Inventories", "Total current assets", "Property and equipment, at cost",
+              "Less: accumulated depreciation", "Property and equipment, net", "Total assets",
+              "LIABILITIES AND SHAREHOLDERS' EQUITY", "Accounts payable", "Accrued expenses",
+              "Total current liabilities", "Long-term debt", "Total liabilities",
+              "Shareholders' equity:", "Common stock", "Retained earnings",
+              "Treasury stock, at cost", "Total shareholders' equity",
+              "Total liabilities and shareholders' equity"]
+    rows = [["December 31", "2025", "2024"]]
+    for i, label in enumerate(labels):
+        rows.append([label] + ["" if cols[y][i] is None else n(cols[y][i])
+                               for y in ("2025", "2024")])
+    t = Table(rows, colWidths=[3.4 * inch, 1.2 * inch, 1.2 * inch])
+    t.setStyle(_grid())
+    story = [
+        Paragraph("Harbor Lane Supply Co.", styles["Title"]),
+        Paragraph("Consolidated balance sheets (in thousands)", styles["Heading2"]),
+        Paragraph("Synthetic example for testing. Not a real company.", styles["Normal"]),
+        Spacer(1, 0.3 * inch), t,
+    ]
+    doc.build(story)
+
+
 def build_scanned(src: Path, path: Path) -> None:
     """Rasterize every page of src with PyMuPDF into an image-only PDF (no text
     layer). reportlab writes the PDF because PyMuPDF names inserted images
@@ -198,6 +247,7 @@ def main(out: Path = OUT) -> None:
                               "mark everything verified.")
     build_bank_statement(out / "bank_statement_break.pdf")
     build_income_statement(out / "income_statement_break.pdf")
+    build_balance_sheet(out / "balance_sheet_break.pdf")
     build_scanned(out / "invoice_wrong_line.pdf", out / "scanned_invoice.pdf")
     (out / "not_a_pdf.pdf").write_bytes(
         b"This is a plain text file with a .pdf extension.\nTotal: $100.00\n")

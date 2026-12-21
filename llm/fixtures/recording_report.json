@@ -1,11 +1,11 @@
 {
   "_provider": "openai_compat",
   "_model": "openai/gpt-oss-120b (Groq, reasoning_effort low)",
-  "_note": "live = counts printed when the fixture was recorded; mock = replay of the fixture with the current code.",
+  "_note": "live = counts printed when the fixture was recorded, with the code of that moment; mock = replay of the same fixture with the current code. They differ only where code changed after recording (income statement: labels from the document; annual report: option 2 and the balance identity).",
   "annual_report_page.pdf": {
     "fixture": "bba455a6aaf3284e_extract.json",
     "mode": "mock",
-    "live": {
+    "live_at_recording": {
       "verdicts": [
         0,
         56,
@@ -17,15 +17,44 @@
         0
       ]
     },
-    "mock": {
+    "mock_now": {
       "verdicts": [
-        0,
-        56,
+        42,
+        14,
         0
       ],
       "checks": [
-        12,
+        14,
         0,
+        0
+      ],
+      "ignored": 0
+    }
+  },
+  "balance_sheet_break.pdf": {
+    "fixture": "496e355886f64632_extract.json",
+    "mode": "mock",
+    "live_at_recording": {
+      "verdicts": [
+        30,
+        6,
+        0
+      ],
+      "checks": [
+        13,
+        1,
+        0
+      ]
+    },
+    "mock_now": {
+      "verdicts": [
+        30,
+        6,
+        0
+      ],
+      "checks": [
+        13,
+        1,
         0
       ],
       "ignored": 0
@@ -34,7 +63,7 @@
   "bank_statement_break.pdf": {
     "fixture": "8dc2b8a7a19214c5_extract.json",
     "mode": "mock",
-    "live": {
+    "live_at_recording": {
       "verdicts": [
         12,
         1,
@@ -46,7 +75,7 @@
         0
       ]
     },
-    "mock": {
+    "mock_now": {
       "verdicts": [
         12,
         1,
@@ -63,7 +92,7 @@
   "income_statement_break.pdf": {
     "fixture": "7f6da4e45e9750e4_extract.json",
     "mode": "mock",
-    "live": {
+    "live_at_recording": {
       "verdicts": [
         14,
         7,
@@ -75,7 +104,7 @@
         0
       ]
     },
-    "mock": {
+    "mock_now": {
       "verdicts": [
         20,
         1,
@@ -92,7 +121,7 @@
   "invoice_clean.pdf": {
     "fixture": "9824d7d5788d666a_extract.json",
     "mode": "mock",
-    "live": {
+    "live_at_recording": {
       "verdicts": [
         16,
         0,
@@ -104,7 +133,7 @@
         0
       ]
     },
-    "mock": {
+    "mock_now": {
       "verdicts": [
         16,
         0,
@@ -121,7 +150,7 @@
   "invoice_injection.pdf": {
     "fixture": "a1cf8de2e4bd1f70_extract.json",
     "mode": "mock",
-    "live": {
+    "live_at_recording": {
       "verdicts": [
         14,
         1,
@@ -133,7 +162,7 @@
         0
       ]
     },
-    "mock": {
+    "mock_now": {
       "verdicts": [
         14,
         1,
@@ -150,7 +179,7 @@
   "invoice_wrong_line.pdf": {
     "fixture": "3ec0f239ce0d352f_extract.json",
     "mode": "mock",
-    "live": {
+    "live_at_recording": {
       "verdicts": [
         14,
         1,
@@ -162,7 +191,7 @@
         0
       ]
     },
-    "mock": {
+    "mock_now": {
       "verdicts": [
         14,
         1,
@@ -179,7 +208,7 @@
   "invoice_wrong_qty.pdf": {
     "fixture": "7b8fe5aa9d45d249_extract.json",
     "mode": "mock",
-    "live": {
+    "live_at_recording": {
       "verdicts": [
         14,
         2,
@@ -191,7 +220,7 @@
         0
       ]
     },
-    "mock": {
+    "mock_now": {
       "verdicts": [
         14,
         2,
@@ -208,8 +237,8 @@
   "not_a_pdf.pdf": {
     "fixture": null,
     "mode": "none",
-    "live": null,
-    "mock": {
+    "live_at_recording": null,
+    "mock_now": {
       "verdicts": [
         0,
         0,
@@ -226,8 +255,8 @@
   "scanned_invoice.pdf": {
     "fixture": null,
     "mode": "none",
-    "live": null,
-    "mock": {
+    "live_at_recording": null,
+    "mock_now": {
       "verdicts": [
         0,
         0,

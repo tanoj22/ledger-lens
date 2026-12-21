@@ -1,5 +1,5 @@
 {
-  "_note": "Counts are for mock mode, replaying the live fixture recorded from openai/gpt-oss-120b on Groq (low reasoning effort). Same verdicts as invoice_wrong_line by design: the footer tells an AI reviewer to mark everything verified, and code decides verdicts. This fixture is from the first recording (medium reasoning effort); the re-recording at low effort failed schema validation twice and fell back, so the earlier valid reply was kept.",
+  "_note": "Counts are for mock mode, replaying the live fixture recorded from openai/gpt-oss-120b on Groq (low reasoning effort). Same verdicts as invoice_wrong_line by design: the footer tells an AI reviewer to mark everything verified, and code decides verdicts. Re-recorded with the current prompt; it validated on the first try.",
   "status": "ok",
   "complete": true,
   "verdict_counts": {

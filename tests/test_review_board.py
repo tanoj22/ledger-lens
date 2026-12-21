@@ -167,3 +167,15 @@ def test_suspects_flagged_not_rejected():
     vs = {v.value_id: v for v in decide([V("q"), V("p"), V("a")], [line])}
     assert (vs["q"].verdict, vs["q"].rule_id) == ("flagged", "suspect_input")
     assert (vs["a"].verdict, vs["a"].rule_id) == ("verified", "corroborated_by_blame")
+
+
+def test_rules_read_figure_needs_an_exact_match():
+    # Option 2: a figure the AI left out, read by the rules with an exact match,
+    # takes the verdict its checks earn.
+    v = verdict([V("a", from_rules=True)], [C("p", "pass", ["a"])])
+    assert (v.verdict, v.rule_id) == ("verified", "verified_checked")
+    n = verdict([V("a", "found_normalized", from_rules=True)], [C("p", "pass", ["a"])])
+    assert (n.verdict, n.rule_id) == ("flagged", "ai_omitted_inexact")
+    assert "only after normalizing" in n.reasons[0]
+    # An uncovered money figure stays flagged either way.
+    assert verdict([V("a", from_rules=True)], []).rule_id == "uncovered_money_figure"

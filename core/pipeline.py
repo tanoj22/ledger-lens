@@ -47,7 +47,10 @@ def _run(data, doc_hash, mode, provider, use_provider, max_pages, max_bytes) -> 
     verdicts = review_board.decide(values, checks)
     summary, ai_summary, notes = explainer.summarize(values, checks, verdicts, r.pages_processed,
                                          provider if ex.mode == "live" else None)
-    return Report(doc_hash=doc_hash, status="ok", mode=ex.mode,
+    n = sum(v.from_rules for v in values)
+    note = (f"AI extraction was incomplete. {n} figure{'s were' if n != 1 else ' was'} read by "
+            f"rules and checked by code.") if n else ""
+    return Report(doc_hash=doc_hash, status="ok", mode=ex.mode, extraction_note=note,
                   pages_processed=r.pages_processed, values=values, tables=ex.tables,
                   checks=checks, verdicts=verdicts, ignored=ignored, summary=summary,
                   ai_summary=ai_summary,
