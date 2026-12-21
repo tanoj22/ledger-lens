@@ -115,6 +115,19 @@ def _rounding(f: Facts) -> Hit:
                 for c in cs], _ids(cs)
 
 
+def _disagree(f: Facts) -> Hit:
+    if f.value.role_notes:
+        failed = [c for c in f.where("fail") if not c.blame]
+        return list(f.value.role_notes) + [c.detail for c in failed], _ids(failed)
+
+
+def _uncovered(f: Facts) -> Hit:
+    v = f.value
+    if v.location_kind == "table" and v.kind == "amount" and not f.checks:
+        return ["Found in the document, but no arithmetic check covers this money figure, "
+                "so it is not verified."], []
+
+
 def _low_conf(f: Facts) -> Hit:
     c = f.value.role_confidence
     if c is not None and c < f.cfg.low_confidence_below:
@@ -163,10 +176,12 @@ RULES: dict[str, Callable[[Facts], Hit]] = {
     "found_other_page": _other_page,
     "ambiguous_format": _ambiguous,
     "within_rounding_tolerance": _rounding,
+    "role_disagreement": _disagree,
     "low_role_confidence": _low_conf,
     "check_skipped": _skipped,
     "verified_checked": _checked,
     "corroborated_by_blame": _corroborated,
+    "uncovered_money_figure": _uncovered,
     "verified_source_only": _source_only,
 }
 

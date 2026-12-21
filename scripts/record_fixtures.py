@@ -3,13 +3,18 @@
 Usage (needs ANTHROPIC_API_KEY in the environment or .streamlit/secrets.toml):
     python scripts/record_fixtures.py            # every sample with a text layer
     python scripts/record_fixtures.py invoice_wrong_line.pdf
+    python scripts/record_fixtures.py --model claude-haiku-5-5 --compare
+        # run live with another model, save nothing, and compare its counts
+        # with the recorded fixtures (mock mode)
 
 Each sample costs one or two live calls (extraction, plus a retry on failure).
 Only the extraction call is recorded: mock mode never rewrites the summary.
 The key is never printed.
 """
+import argparse
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -52,7 +57,17 @@ def counts(report) -> dict:
     return {"mode": report.mode, "verdicts": v, "checks": c, "ignored": len(report.ignored)}
 
 
-def main(names: list[str]) -> int:
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("names", nargs="*")
+    ap.add_argument("--model", help="model for this run (default: REVIEWBOARD_MODEL or "
+                                     "the provider default)")
+    ap.add_argument("--compare", action="store_true",
+                    help="save no fixtures; compare live counts with the recorded fixtures")
+    args = ap.parse_args(argv)
+    if args.model:
+        os.environ["REVIEWBOARD_MODEL"] = args.model
+    names = args.names
     if not names and not (SAMPLES / REQUIRED).exists():
         print(f"samples/{REQUIRED} is missing. Add it before recording fixtures.")
         return 2
@@ -63,19 +78,25 @@ def main(names: list[str]) -> int:
         return 2
     files = [SAMPLES / n for n in names] if names else sorted(
         p for p in SAMPLES.glob("*.pdf") if p.name not in SKIP)
-    results = {}
+    results = {"_model": model_name(), "_compare_only": args.compare}
     for path in files:
         data = path.read_bytes()
         doc_hash = hashlib.sha256(data).hexdigest()
-        rec = Recorder(live, doc_hash, path.name)
+        rec = live if args.compare else Recorder(live, doc_hash, path.name)
         live_report = run(data, mode="live", provider=rec)
         mock_report = run(data, mode="mock")
-        results[path.name] = {"fixtures": [p.name for p in rec.saved],
-                              "live": counts(live_report), "mock": counts(mock_report),
+        lc, mc = counts(live_report), counts(mock_report)
+        same = {k: lc[k] == mc[k] for k in ("verdicts", "checks", "ignored")}
+        verdicts_same = ([(d.value_id, d.verdict) for d in live_report.verdicts]
+                         == [(d.value_id, d.verdict) for d in mock_report.verdicts])
+        results[path.name] = {"fixtures": [] if args.compare else [p.name for p in rec.saved],
+                              "live": lc, "mock": mc, "counts_match": same,
+                              "per_value_verdicts_match": verdicts_same,
                               "live_warnings": live_report.warnings}
-        print(path.name, json.dumps(results[path.name]["live"]),
-              "| mock", json.dumps(results[path.name]["mock"]))
-    out = ROOT / "llm" / "fixtures" / "recording_report.json"
+        print(path.name, json.dumps(lc), "| mock", json.dumps(mc),
+              "| match" if all(same.values()) and verdicts_same else "| DIFFERENT")
+    suffix = f"_{model_name()}" if args.compare else ""
+    out = ROOT / "llm" / "fixtures" / f"recording_report{suffix}.json"
     out.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"Wrote {out.relative_to(ROOT)}")
     return 0

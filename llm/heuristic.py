@@ -92,7 +92,9 @@ def extract(candidates: list[TableCandidate], page_texts: list[str]) -> Extracti
         for r in rows[1:]:
             label = r[lc] if lc is not None else ""
             has_number = any(parse_number(c) is not None for i, c in enumerate(r) if i != lc)
-            row_roles.append(row_role(label, has_balance) if has_number or label else "other")
+            # A label with no figures is a section heading ("Operating expenses:").
+            row_roles.append(row_role(label, has_balance) if has_number
+                             else "header" if label else "other")
 
         found = []
         for ri, r in enumerate(rows):

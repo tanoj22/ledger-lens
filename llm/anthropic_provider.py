@@ -1,6 +1,6 @@
 """Live provider: Anthropic Messages API with structured output.
 
-- Model from env REVIEWBOARD_MODEL (default claude-opus-5-5).
+- Model from env REVIEWBOARD_MODEL (default claude-sonnet-5-5).
 - Key from Streamlit secrets (ANTHROPIC_API_KEY) or the environment.
 - 45 s timeout per call. The SDK does not retry (max_retries=0); call_validated
   retries once, as the spec asks, then the caller falls back to the heuristic.
@@ -21,7 +21,7 @@ from llm.base import LLMError, LLMFatalError
 
 log = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "claude-sonnet-5-5"
 TIMEOUT_S = 45.0
 MAX_TOKENS = 16000
 DAILY_CALL_CAP = 200

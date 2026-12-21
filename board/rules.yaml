@@ -22,6 +22,15 @@ rules:
     # example the quantity or the unit price of a line whose amount the
     # subtotal confirms). Each of them is flagged, none rejected.
 
+  - id: role_disagreement
+    verdict: flagged
+    # The AI and the rules read this value differently (its column, its row,
+    # its kind or its sign in a sum), or the AI left it out and the rules found
+    # it. Where the rules had keyword evidence their reading was used, but the
+    # value is not verified on the AI's word.
+    # Ahead of math_failed_not_isolated: a wrong role or sign is usually why
+    # a check failed, so the reason names it, followed by the failed check.
+
   - id: math_failed_not_isolated
     verdict: flagged
     # A math check involving this value failed and blame could not be isolated.
@@ -67,6 +76,12 @@ rules:
     verdict: verified
     coverage: checked
     # Found in the document and at least one independent check passed.
+
+  - id: uncovered_money_figure
+    verdict: flagged
+    # A money figure in a table that no arithmetic check covers. Never
+    # verified on being found alone: if the structure left it out of every
+    # check, that is a gap, not a pass.
 
   - id: verified_source_only
     verdict: verified

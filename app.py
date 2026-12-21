@@ -27,6 +27,7 @@ SAMPLES = [
     ("Invoice with a wrong line", "invoice_wrong_line.pdf"),
     ("Invoice with a wrong quantity", "invoice_wrong_qty.pdf"),
     ("Bank statement with a break", "bank_statement_break.pdf"),
+    ("Income statement with a wrong subtotal", "income_statement_break.pdf"),
     ("Clean invoice", "invoice_clean.pdf"),
     ("Scanned invoice", "scanned_invoice.pdf"),
     ("Not a PDF", "not_a_pdf.pdf"),
@@ -222,6 +223,9 @@ def show_report() -> None:
     left, right = st.columns([6, 5], gap="large")
     with right:
         st.markdown(report.summary)
+        if report.ai_summary:
+            st.markdown("**AI summary**")
+            st.caption(report.ai_summary)
         n = {k: sum(d.verdict == k for d in verdicts) for k in VERDICT_ORDER}
         st.markdown(f":red[**{n['rejected']} rejected**] &nbsp; :orange[**{n['flagged']} flagged**]"
                     f" &nbsp; :green[**{n['verified']} verified**]")

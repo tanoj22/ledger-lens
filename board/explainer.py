@@ -2,9 +2,10 @@
 
 Per-value reasons already come from the checks' template text (for example
 "Line 3: 12 x $45.00 = $540.00, invoice says $504.00."). This module writes the
-summary paragraph. In live mode an LLM may rewrite that paragraph only, and
-the rewrite is kept only if every number in it appears in the check payload
-(number-preserving match). Otherwise the template stands.
+summary paragraph, which is always shown. In live mode an LLM may also write
+a plain-language version, shown below the template as "AI summary", and kept
+only if every number in it appears in the check payload (number-preserving
+match). The AI text never replaces the template.
 """
 import re
 from decimal import Decimal
@@ -86,18 +87,20 @@ def text_is_grounded(text: str, allowed: set[Decimal]) -> bool:
 
 
 def summarize(values: list[ExtractedValue], checks: list[Check], verdicts: list[Verdict],
-              pages: int, provider: LLMProvider | None = None) -> tuple[str, list[str]]:
-    """Returns (summary, warnings). Uses the LLM only if a live provider is given."""
+              pages: int, provider: LLMProvider | None = None) -> tuple[str, str, list[str]]:
+    """Returns (template summary, AI summary or "", warnings). The template is
+    always returned and always shown. The AI text is asked for only with a live
+    provider, and kept only if every number in it is grounded in the checks."""
     template = template_summary(values, checks, verdicts, pages)
     if provider is None or getattr(provider, "name", "") != "live" or not verdicts:
-        return template, []
+        return template, "", []
     prompt = ("Rewrite this review summary in plain language for a finance reviewer. "
               "Use only numbers that appear in it. No em dashes.\n\n" + template)
     out, reason = call_validated(provider, KIND, prompt, SummaryOut)
     if out is None:
-        return template, [f"AI summary unavailable; using the template. {reason}".strip()]
+        return template, "", [f"AI summary unavailable. {reason}".strip()]
     allowed = payload_numbers(values, checks, verdicts, pages) | set(numbers_in(template))
     if not text_is_grounded(out.summary, allowed):
-        return template, ["The AI summary cited a number not in the checks, so the template "
-                          "summary is shown instead."]
-    return out.summary, []
+        return template, "", ["The AI summary cited a number not in the checks, so it is "
+                              "not shown."]
+    return template, out.summary.strip(), []

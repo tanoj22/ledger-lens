@@ -7,6 +7,8 @@ import pytest
 from core.pdf import intake
 from core.schemas import ExtractionOut
 from llm.base import call_validated, get_mode, get_provider
+from core.pdf import table_candidates
+from llm import heuristic
 from llm.heuristic import column_role, row_role
 from llm.mock_provider import MockProvider, fixture_path, record
 from specialists.extractor import extract
@@ -83,25 +85,26 @@ def _fixture(tmp_path, doc_hash, payload):
 
 
 def _invoice_payload(line3_raw="$504.00", line3_value="504.00"):
-    rows = ["header", "line_item", "line_item", "line_item", "line_item", "subtotal", "tax", "total"]
-    cells = [(1, 1, "10"), (1, 2, "$150.00"), (1, 3, "$1,500.00"),
-             (3, 1, "12"), (3, 2, "$45.00"), (3, 3, line3_raw)]
-    roles = {1: "quantity", 2: "unit_price", 3: "amount"}
-    return {
-        "_note": "hand-written test fixture",
-        "tables": [{"id": "p1t1", "page": 1, "column_roles": ["label", "quantity", "unit_price", "amount"],
-                    "row_roles": rows, "unit_multiplier": "1"}],
-        "values": [{"raw_text": raw, "value": line3_value if (r, c) == (3, 3) else str(D(raw.replace("$", "").replace(",", ""))),
-                    "page": 1, "location_kind": "table", "table_id": "p1t1", "row": r, "col": c,
-                    "label": "x", "role": roles[c], "confidence": 0.95} for r, c, raw in cells],
-    }
+    """A complete AI-style reading of invoice_wrong_line: the rules' output with
+    a confidence, no kind fields, and line 3's amount as given."""
+    data, r, _ = _load("invoice_wrong_line")
+    out = heuristic.extract(table_candidates(data, r.pages_processed), r.page_texts)
+    payload = out.model_dump(mode="json")
+    payload["_note"] = "hand-written test fixture"
+    for v in payload["values"]:
+        v.pop("kind", None)
+        v["confidence"] = 0.95
+        if (v["row"], v["col"]) == (3, 3):
+            v["raw_text"], v["value"] = line3_raw, line3_value
+    return payload
 
 
 def test_mock_fixture_used(tmp_path):
     data, r, h = _load("invoice_wrong_line")
     ex = extract(data, r, _fixture(tmp_path, h, _invoice_payload()))
     assert ex.mode == "mock" and not ex.warnings
-    assert len(ex.values) == 6 and ex.values[0].role_confidence == 0.95
+    assert len(ex.values) == 16 and ex.values[0].role_confidence == 0.95
+    assert not any(v.role_notes for v in ex.values)  # AI and rules agree
     checks = math_run(verify(ex.values, r.tokens, r.page_texts), ex.tables)
     line3 = next(c for c in checks if c.id == "qty_x_price:p1t1:r3")
     assert line3.status == "fail" and "invoice says $504.00" in line3.detail
@@ -156,7 +159,7 @@ def test_bad_references_dropped(tmp_path):
         dict(payload["values"][0]),  # duplicate cell
     ]
     ex = extract(data, r, _fixture(tmp_path, h, payload))
-    assert ex.mode == "mock" and len(ex.values) == 6
+    assert ex.mode == "mock" and len(ex.values) == 16
     assert sum("Dropped" in w for w in ex.warnings) == 3
 
 
@@ -165,8 +168,12 @@ def test_short_roles_padded_with_warning(tmp_path):
     payload = _invoice_payload()
     payload["tables"][0]["row_roles"] = ["header", "line_item"]
     ex = extract(data, r, _fixture(tmp_path, h, payload))
-    assert len(ex.tables[0].row_roles) == 8 and ex.tables[0].row_roles[5] == "other"
+    assert len(ex.tables[0].row_roles) == 8
     assert any("did not cover" in w for w in ex.warnings)
+    # The padded rows hold figures, so the rules' reading is used and they are flagged.
+    assert ex.tables[0].row_roles[5] == "subtotal" and ex.tables[0].row_roles[3] == "line_item"
+    sub = next(v for v in ex.values if v.row == 5)
+    assert sub.role_notes and "label says subtotal" in sub.role_notes[0]
 
 
 # ---------- provider plumbing ----------
@@ -237,7 +244,7 @@ def test_kinds_split_financial_from_ignored(tmp_path):
     rep = run(data, provider=_fixture(tmp_path, h, _kind_payload(extra)))
     assert {v.raw_text for v in rep.ignored} == {"2026", "1042"}
     assert all(d.value_id not in {v.id for v in rep.ignored} for d in rep.verdicts)
-    assert len(rep.verdicts) == 6
+    assert len(rep.verdicts) == 16
 
 
 def test_heuristic_sets_kinds():
@@ -271,4 +278,4 @@ def test_currency_text_value_cannot_be_hidden(tmp_path):
 def test_missing_kind_inferred_from_role(tmp_path):
     data, r, h = _load("invoice_wrong_line")
     ex = extract(data, r, _fixture(tmp_path, h, _invoice_payload()))  # no kind fields
-    assert {v.kind for v in ex.values} == {"quantity", "amount"}
+    assert {v.kind for v in ex.values} == {"quantity", "amount", "rate"}

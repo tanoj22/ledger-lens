@@ -211,3 +211,10 @@ def test_badge_says_no_extraction_ran(name, monkeypatch):
     at.button(key=f"sample_{name}").click().run()
     assert "No extraction ran" in _all_text(at)
     assert "Mock" not in [m.value for m in at.markdown if "badge" in m.value]
+
+
+def test_default_model_is_sonnet(monkeypatch):
+    monkeypatch.delenv("REVIEWBOARD_MODEL", raising=False)
+    assert ap.model_name() == "claude-sonnet-5-5"
+    monkeypatch.setenv("REVIEWBOARD_MODEL", "claude-haiku-5-5")
+    assert ap.model_name() == "claude-haiku-5-5"

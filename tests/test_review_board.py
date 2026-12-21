@@ -9,8 +9,9 @@ from core.schemas import Check, ExtractedValue
 
 
 def V(vid, status="found_exact", **kw):
+    kw.setdefault("location_kind", "table")
     return ExtractedValue(id=vid, raw_text="1.00", value=D("1.00"), page=1, label="x",
-                          location_kind="table", source_status=status, **kw)
+                          source_status=status, **kw)
 
 
 def C(cid, status, ids, target=None, blame=(), within=False, specialist="math_checker"):
@@ -91,9 +92,27 @@ def test_crossref_mismatch_flags():
 def test_verified_checked_and_source_only():
     v = verdict([V("a")], [C("p", "pass", ["a"])])
     assert (v.verdict, v.coverage, v.check_ids) == ("verified", "checked", ["p"])
-    s = verdict([V("a")], [])
+    # Source only: a prose figure, or a table figure that is not money.
+    s = verdict([V("a", location_kind="text")], [])
     assert (s.verdict, s.coverage, s.rule_id) == ("verified", "source_only", "verified_source_only")
     assert s.reasons == ["Found in document. No arithmetic check applies."]
+    assert verdict([V("a", kind="quantity")], []).rule_id == "verified_source_only"
+
+
+def test_uncovered_money_figure_is_flagged_not_verified():
+    s = verdict([V("a")], [])
+    assert (s.verdict, s.rule_id) == ("flagged", "uncovered_money_figure")
+    assert "no arithmetic check covers" in s.reasons[0]
+    # Any check at all, even a skipped one, takes precedence with its own reason.
+    assert verdict([V("a")], [C("s", "skipped", ["a"])]).rule_id == "check_skipped"
+
+
+def test_role_disagreement_flags_but_never_outranks_rejection():
+    v = verdict([V("a", role_notes=["The AI read this row as other."])], [C("p", "pass", ["a"])])
+    assert (v.verdict, v.rule_id) == ("flagged", "role_disagreement")
+    assert v.reasons == ["The AI read this row as other."]
+    r = verdict([V("a", role_notes=["x"])], [C("f", "fail", ["a"], target="a", blame=["a"])])
+    assert r.rule_id == "blamed_by_failed_check"
 
 
 def test_every_value_gets_exactly_one_verdict():

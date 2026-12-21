@@ -14,6 +14,7 @@ from decimal import Decimal
 
 from core.numbers import parse_number
 from core.schemas import Check, ExtractedValue, Table
+from core.signs import default_sign
 
 SPECIALIST = "math_checker"
 USABLE = {"found_exact", "found_normalized", "found_other_page"}
@@ -135,9 +136,14 @@ def run(values: list[ExtractedValue], tables: list[Table]) -> list[Check]:
         for v in values:
             if v.table_id == t.id and v.row is not None and v.col is not None:
                 g.cells[(v.row, v.col)] = v
-        if "balance" in t.column_roles:
+        roles = set(t.column_roles)
+        if "balance" in roles:
             checks += _bank(g)
-        elif "amount" in t.column_roles:
+        elif "amount" in roles and roles & {"quantity", "unit_price"}:
+            checks += _invoice(g)  # line items with qty x price: never a statement
+        elif t.sum_groups:
+            checks += _sum_groups(g)
+        elif "amount" in roles:
             checks += _invoice(g)
         else:
             checks += _columns(g)
@@ -370,14 +376,89 @@ def _attribute_balance(roll: list[Check], g: Grid) -> None:
 
 # ---------- generic column sums (annual report style) ----------
 
-def _columns(g: Grid) -> list[Check]:
-    """sum(components) = total row, per numeric column, when row roles say so.
-    Components are the line_item rows since the previous subtotal or total."""
+def _numeric_cols(g: Grid) -> list[int]:
+    return sorted({c for _, c in g.cells if g.col_role(c) not in ("label", "quantity",
+                                                                   "unit_price", "tax_rate")})
+
+
+def _signed_sum(rule: str, cid: str, g: Grid, total_row: int,
+                parts: list[tuple[ExtractedValue, int]], target: ExtractedValue) -> Check:
+    expected = sum(sign * absval(v) for v, sign in parts)
+    tol = len(parts) * max(half_unit(x) for x in [v for v, _ in parts] + [target])
+    terms = " ".join(("" if i == 0 and sign == 1 else "+ " if sign == 1 else "- ") + v.raw_text
+                     for i, (v, sign) in enumerate(parts))
+    name = g.label(total_row)
+    return _compare(rule, cid, [v for v, _ in parts], target, expected, tol,
+                    f"{name}: {terms} = {fmt(expected, target)}.",
+                    f"{name}: {terms} = {fmt(expected, target)}, document says "
+                    f"{fmt(absval(target), target)}.", sum_rule=True)
+
+
+def _sum_groups(g: Grid) -> list[Check]:
+    """Statement sums from the extractor's sum groups (signs already checked
+    against labels by the extractor): total = sum(sign x component), per column.
+    A subtotal can be a component of a later total."""
     checks: list[Check] = []
-    cols = sorted({c for _, c in g.cells if g.col_role(c) not in ("label", "quantity",
-                                                                    "unit_price", "tax_rate")})
+    for col in _numeric_cols(g):
+        own: dict[int, Check] = {}  # total row -> its own sum check
+        ran: list[tuple[object, Check]] = []
+        for grp in g.table.sum_groups:
+            target = g.cells.get((grp.total_row, col))
+            comps = [(g.cells.get((c.row, col)), c.sign) for c in grp.components]
+            present = [(v, s) for v, s in comps if v is not None]
+            if target is None or not present:
+                continue  # this column is not part of the group
+            cid = f"sum_group:{g.table.id}:c{col}:r{grp.total_row}"
+            why = ("missing" if len(present) < len(comps)
+                   else _unusable_reason([v for v, _ in present] + [target]))
+            if why:
+                checks.append(_skipped("sum_group", cid, [v for v, _ in present],
+                                       f"{g.label(grp.total_row)}: a component is {why}.",
+                                       target))
+                continue
+            c = _signed_sum("sum_group", cid, g, grp.total_row, present, target)
+            own[grp.total_row] = c
+            ran.append((grp, c))
+            checks.append(c)
+        _attribute_subtotal(ran, own, g)
+    return checks
+
+
+def _attribute_subtotal(ran: list, own: dict[int, Check], g: Grid) -> None:
+    """A misprinted subtotal breaks its own sum and, with the opposite
+    difference, the later sum it feeds. If so, and only then, blame it."""
+    for grp, c in ran:
+        if c.status != "fail" or c.blame:
+            continue
+        for comp in grp.components:
+            sub = own.get(comp.row)
+            if sub is None or sub.status != "fail":
+                continue
+            if abs(c.difference + comp.sign * sub.difference) <= c.tolerance + sub.tolerance:
+                sub.blame = [sub.target_id]
+                c.blame = [sub.target_id]
+                sub.detail += (f" The next sum agrees with the corrected figure, so "
+                               f"{g.label(comp.row)} is misprinted.")
+                c.detail += (f" With {g.label(comp.row)} corrected to "
+                             f"{fmt(sub.expected, g.cells.get((comp.row, _col_of(sub, g))))} "
+                             f"it adds up, so this figure is consistent with the corrected line.")
+                break
+    for _, c in ran:
+        if c.status == "fail" and not c.blame:
+            c.detail += " Could not isolate which component is wrong."
+
+
+def _col_of(c: Check, g: Grid) -> int:
+    return next(col for (_, col), v in g.cells.items() if v.id == c.target_id)
+
+
+def _columns(g: Grid) -> list[Check]:
+    """Rules-only fallback: sum(components) = total row, per numeric column.
+    Components are the line_item rows since the previous subtotal, total or
+    section heading, each signed by its label ("Less ...", "Cost of ...")."""
+    checks: list[Check] = []
     rows = sorted({r for r, _ in g.cells} | set(range(len(g.table.row_roles))))
-    for col in cols:
+    for col in _numeric_cols(g):
         segment: list[ExtractedValue] = []
         missing = False
         for r in rows:
@@ -388,6 +469,8 @@ def _columns(g: Grid) -> list[Check]:
                     missing = True
                 else:
                     segment.append(v)
+            elif role == "header":
+                segment, missing = [], False
             elif role in ("subtotal", "total"):
                 if v is not None and segment:
                     cid = f"sum_column:{g.table.id}:c{col}:r{r}"
@@ -396,13 +479,10 @@ def _columns(g: Grid) -> list[Check]:
                         checks.append(_skipped("sum_column", cid, segment,
                                                f"{g.label(r)}: a component is {why}.", v))
                     else:
-                        expected = sum(absval(x) for x in segment)
-                        tol = len(segment) * max(half_unit(x) for x in segment + [v])
-                        checks.append(_compare(
-                            "sum_column", cid, segment, v, expected, tol,
-                            f"{g.label(r)}: components add up to {fmt(expected, v)}.",
-                            f"{g.label(r)}: components add up to {fmt(expected, v)}, "
-                            f"document says {fmt(absval(v), v)}. Could not isolate which "
-                            f"component is wrong.", sum_rule=True))
+                        c = _signed_sum("sum_column", cid, g, r,
+                                        [(x, default_sign(x.label, x.value)) for x in segment], v)
+                        if c.status == "fail":
+                            c.detail += " Could not isolate which component is wrong."
+                        checks.append(c)
                 segment, missing = [], False
     return checks

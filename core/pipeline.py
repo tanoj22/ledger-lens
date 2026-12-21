@@ -45,9 +45,10 @@ def _run(data, doc_hash, mode, provider, use_provider, max_pages, max_bytes) -> 
     values = source_verifier.verify(financial, r.tokens, r.page_texts)
     checks = math_checker.run(values, ex.tables)
     verdicts = review_board.decide(values, checks)
-    summary, notes = explainer.summarize(values, checks, verdicts, r.pages_processed,
+    summary, ai_summary, notes = explainer.summarize(values, checks, verdicts, r.pages_processed,
                                          provider if ex.mode == "live" else None)
     return Report(doc_hash=doc_hash, status="ok", mode=ex.mode,
                   pages_processed=r.pages_processed, values=values, tables=ex.tables,
                   checks=checks, verdicts=verdicts, ignored=ignored, summary=summary,
+                  ai_summary=ai_summary,
                   warnings=r.warnings + ex.warnings + notes)

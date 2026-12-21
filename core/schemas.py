@@ -48,6 +48,9 @@ class ExtractedValue(BaseModel):
     label: str = ""  # the row or item label as printed, e.g. "Training session"
     location_kind: Literal["table", "text"]
     kind: ValueKind = "amount"
+    # Set by the extractor (code) when the AI and the rules disagree about this
+    # value's role, kind or sign, or the AI left it out. Each note flags it.
+    role_notes: list[str] = Field(default_factory=list)
     # Set by the source verifier (code), never by the extractor.
     source_status: SourceStatus | None = None
     source_page: int | None = None  # page where the match was found
@@ -56,12 +59,25 @@ class ExtractedValue(BaseModel):
     ambiguous_format: bool = False
 
 
+class Component(BaseModel):
+    row: int
+    sign: Literal[1, -1] = 1  # +1 adds the printed figure, -1 subtracts it
+
+
+class SumGroup(BaseModel):
+    """total_row = sum(sign x component row), per numeric column. Statements
+    only (income statement, balance sheet), e.g. revenue - cost = gross profit."""
+    total_row: int
+    components: list[Component]
+
+
 class Table(BaseModel):
     id: str
     page: int
     column_roles: list[ColumnRole] = Field(default_factory=list)
     row_roles: list[RowRole] = Field(default_factory=list)
     unit_multiplier: Decimal = Decimal(1)
+    sum_groups: list[SumGroup] = Field(default_factory=list)
 
 
 class Check(BaseModel):
@@ -108,7 +124,8 @@ class Report(BaseModel):
     verdicts: list[Verdict] = Field(default_factory=list)
     # Numbers that are not financial figures (dates, identifiers): no verdict.
     ignored: list[ExtractedValue] = Field(default_factory=list)
-    summary: str = ""
+    summary: str = ""  # template summary, always present for a reviewed file
+    ai_summary: str = ""  # live mode only, kept only if every number in it is grounded
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -122,6 +139,7 @@ class TableOut(BaseModel):
     column_roles: list[ColumnRole]
     row_roles: list[RowRole]
     unit_multiplier: Decimal = Decimal(1)
+    sum_groups: list[SumGroup] = Field(default_factory=list)
 
 
 class ValueOut(BaseModel):

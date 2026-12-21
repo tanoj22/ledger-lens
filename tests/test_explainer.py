@@ -32,19 +32,20 @@ def test_template_names_the_line_error():
 def test_grounded_llm_summary_kept():
     text = ("Line 3 is wrong: 12 x $45.00 is $540.00 but the invoice prints $504.00. "
             "The subtotal of $2,889.98 matches the corrected line.")
-    summary, warnings = _summ(text)
-    assert summary == text and warnings == []
+    summary, ai, warnings = _summ(text)
+    assert ai == text and warnings == []
+    assert summary.startswith("Reviewed")  # the template is always there too
 
 
 def test_llm_summary_with_invented_number_rejected():
-    summary, warnings = _summ("Line 3 should be $560.00, not $504.00.")
-    assert "Line 3: 12 x $45.00 = $540.00" in summary  # template used
+    summary, ai, warnings = _summ("Line 3 should be $560.00, not $504.00.")
+    assert "Line 3: 12 x $45.00 = $540.00" in summary and ai == ""
     assert "not in the checks" in warnings[0]
 
 
 def test_llm_summary_with_invented_percentage_rejected():
-    summary, warnings = _summ("Tax was charged at 9.5% instead of the stated rate.")
-    assert warnings and summary.startswith("Reviewed")
+    summary, ai, warnings = _summ("Tax was charged at 9.5% instead of the stated rate.")
+    assert warnings and summary.startswith("Reviewed") and ai == ""
 
 
 def test_mock_provider_never_rewrites_summary():
@@ -52,8 +53,8 @@ def test_mock_provider_never_rewrites_summary():
 
     class _Mock(_Live):
         name = "mock"
-    summary, _ = summarize(r.values, r.checks, r.verdicts, 1, _Mock("Anything"))
-    assert summary.startswith("Reviewed")
+    summary, ai, _ = summarize(r.values, r.checks, r.verdicts, 1, _Mock("Anything"))
+    assert summary.startswith("Reviewed") and ai == ""
 
 
 def test_payload_includes_check_figures():
@@ -66,3 +67,21 @@ def test_payload_includes_check_figures():
 def test_empty_report_summary():
     r = _report("scanned_invoice")
     assert r.verdicts == [] and r.summary == ""
+
+
+def test_ui_shows_template_first_and_ai_summary_below(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    from core.schemas import Report
+    rep = _report()
+    rep = rep.model_copy(update={"ai_summary": "Line 3 is off by $36.00.", "mode": "live"})
+    from tests.test_app import APP
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    at.session_state["result"] = {"name": "x.pdf", "report": rep,
+                                  "data": (SAMPLES / "invoice_wrong_line.pdf").read_bytes(),
+                                  "note": ""}
+    at.run()
+    md = [m.value for m in at.markdown]
+    i_tmpl = next(i for i, m in enumerate(md) if m.startswith("Reviewed"))
+    i_ai = md.index("**AI summary**")
+    assert i_tmpl < i_ai
+    assert any(c.value == "Line 3 is off by $36.00." for c in at.caption)

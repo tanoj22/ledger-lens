@@ -1,0 +1,13 @@
+{
+  "_note": "Counts are for the rules-only extraction (no mock fixture yet). The rules see only the keyword total (Total operating expenses), so every other money figure is flagged as uncovered, including the wrong 2025 operating income. With an AI reading that gives signed sum groups, tests/test_signed_groups.py expects operating income 2,290 rejected and income before taxes 2,050 flagged as consistent with the corrected subtotal. Re-check when the live fixture is recorded.",
+  "status": "ok",
+  "complete": true,
+  "verdict_counts": {"verified": 6, "flagged": 16, "rejected": 0},
+  "check_counts": {"pass": 2, "fail": 0, "skipped": 0},
+  "key_verdicts": [
+    {"label": "Operating income 2025 (wrong subtotal)", "raw_text": "2,290", "verdict": "flagged",
+     "rule_id": "uncovered_money_figure"},
+    {"label": "Total operating expenses 2025", "raw_text": "2,980", "verdict": "verified",
+     "coverage": "checked", "reason_contains": "1,120 + 1,860 = 2,980"}
+  ]
+}
