@@ -1,0 +1,380 @@
+"""Math checker (code only). Runs arithmetic checks on extracted table structure.
+
+Only checks whose inputs are present and found in the source run. A check whose
+inputs exist but were not found in the document is emitted as "skipped".
+
+All comparisons are in absolute units (value x unit_multiplier). Tolerance is
+half a unit of the least precise money figure involved (quantities and rates
+are treated as exact). Sums allow n x half unit, where n is the number of
+addends; a sum that passes with a nonzero difference is marked within_tolerance.
+"""
+import re
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from core.numbers import parse_number
+from core.schemas import Check, ExtractedValue, Table
+
+SPECIALIST = "math_checker"
+USABLE = {"found_exact", "found_normalized", "found_other_page"}
+NOT_MONEY = {"quantity", "tax_rate"}
+ZERO = Decimal(0)
+
+
+# ---------- helpers ----------
+
+def absval(v: ExtractedValue) -> Decimal:
+    return v.value * v.unit_multiplier
+
+
+def half_unit(v: ExtractedValue) -> Decimal:
+    p = parse_number(v.raw_text)
+    if p is not None:
+        return p.half_unit(v.unit_multiplier)
+    d = v.decimals or 0
+    return Decimal(1).scaleb(-d) * v.unit_multiplier / 2
+
+
+def usable(v: ExtractedValue | None) -> bool:
+    return v is not None and v.source_status in USABLE
+
+
+def rate_of(v: ExtractedValue) -> Decimal:
+    """Tax rate as a fraction. '8.25%' and a bare 8.25 both mean 8.25 percent."""
+    if "%" in v.raw_text or v.value >= 1:
+        return v.value / 100
+    return v.value
+
+
+def fmt(amount: Decimal, like: ExtractedValue | None) -> str:
+    """Format an absolute amount the way the document prints `like`."""
+    if like is None:
+        return f"{amount:,}"
+    mult = like.unit_multiplier or Decimal(1)
+    p = parse_number(like.raw_text)
+    dec = p.decimals if p else (like.decimals or 0)
+    shown = amount / mult
+    if p and p.scale != 1:
+        shown = shown / p.scale
+    sym = next((c for c in like.raw_text if c in "$€£₹"), "")
+    sign = "-" if shown < 0 else ""
+    text = f"{sign}{sym}{abs(shown):,.{dec}f}"
+    if p and p.scale != 1:  # keep the document's scale word: "4.2 billion", "$4.2B"
+        suffix = re.search(r"[A-Za-z]+\W*$", like.raw_text)
+        text += (" " if " " in like.raw_text.strip() else "") + suffix.group(0) if suffix else ""
+    return text
+
+
+@dataclass
+class Grid:
+    table: Table
+    cells: dict[tuple[int, int], ExtractedValue] = field(default_factory=dict)
+
+    def row_role(self, r: int) -> str:
+        roles = self.table.row_roles
+        return roles[r] if 0 <= r < len(roles) else "other"
+
+    def col_role(self, c: int) -> str:
+        roles = self.table.column_roles
+        return roles[c] if 0 <= c < len(roles) else "other"
+
+    def rows(self, *roles: str) -> list[int]:
+        rows = sorted({r for r, _ in self.cells} | set(range(len(self.table.row_roles))))
+        return [r for r in rows if self.row_role(r) in roles]
+
+    def cell(self, r: int, role: str) -> ExtractedValue | None:
+        for c, cr in enumerate(self.table.column_roles):
+            if cr == role and (r, c) in self.cells:
+                return self.cells[(r, c)]
+        # Values can carry their own role (e.g. a rate inside a label cell).
+        for (rr, _), v in self.cells.items():
+            if rr == r and v.role == role:
+                return v
+        return None
+
+    def label(self, r: int) -> str:
+        v = next((v for (rr, _), v in self.cells.items() if rr == r and v.label), None)
+        return v.label if v else f"Row {r}"
+
+
+def _compare(rule: str, cid: str, inputs: list[ExtractedValue], target: ExtractedValue,
+             expected: Decimal, tol: Decimal, detail_ok: str, detail_fail: str,
+             sum_rule: bool = False) -> Check:
+    actual = absval(target)
+    diff = actual - expected
+    ok = abs(diff) <= tol
+    return Check(id=cid, specialist=SPECIALIST, rule_id=rule,
+                 status="pass" if ok else "fail",
+                 value_ids=[v.id for v in inputs] + [target.id], target_id=target.id,
+                 expected=expected, actual=actual, difference=diff, tolerance=tol,
+                 within_tolerance=ok and diff != 0 and sum_rule,
+                 detail=detail_ok if ok else detail_fail)
+
+
+def _skipped(rule: str, cid: str, present: list[ExtractedValue | None], why: str,
+             target: ExtractedValue | None = None) -> Check:
+    return Check(id=cid, specialist=SPECIALIST, rule_id=rule, status="skipped",
+                 value_ids=[v.id for v in present if v is not None],
+                 target_id=target.id if target else None, detail=why)
+
+
+def _unusable_reason(vals: list[ExtractedValue | None]) -> str | None:
+    if any(v is None for v in vals):
+        return "missing"
+    if not all(usable(v) for v in vals):
+        return "not found in the document"
+    return None
+
+
+# ---------- entry point ----------
+
+def run(values: list[ExtractedValue], tables: list[Table]) -> list[Check]:
+    checks: list[Check] = []
+    for t in tables:
+        g = Grid(t)
+        for v in values:
+            if v.table_id == t.id and v.row is not None and v.col is not None:
+                g.cells[(v.row, v.col)] = v
+        if "balance" in t.column_roles:
+            checks += _bank(g)
+        elif "amount" in t.column_roles:
+            checks += _invoice(g)
+        else:
+            checks += _columns(g)
+    return checks
+
+
+# ---------- invoices ----------
+
+def _invoice(g: Grid) -> list[Check]:
+    tid = g.table.id
+    checks: list[Check] = []
+    line_rows = g.rows("line_item")
+    line_fail: dict[int, tuple[Check, Decimal]] = {}  # row -> (check, amount - qty*price)
+
+    for n, r in enumerate(line_rows, start=1):
+        q, p, a = g.cell(r, "quantity"), g.cell(r, "unit_price"), g.cell(r, "amount")
+        if a is None or (q is None and p is None):
+            continue  # no qty x price on this line: the rule does not apply
+        cid = f"qty_x_price:{tid}:r{r}"
+        why = _unusable_reason([q, p, a])
+        if why:
+            checks.append(_skipped("qty_x_price", cid, [q, p, a],
+                                   f"Line {n}: quantity or unit price is {why}.", a))
+            continue
+        expected = q.value * absval(p)
+        tol = max(half_unit(p), half_unit(a))
+        c = _compare("qty_x_price", cid, [q, p], a, expected, tol,
+                     f"Line {n}: {q.raw_text} x {fmt(absval(p), p)} = {fmt(absval(a), a)}.",
+                     f"Line {n}: {q.raw_text} x {fmt(absval(p), p)} = {fmt(expected, a)}, "
+                     f"invoice says {fmt(absval(a), a)}.")
+        checks.append(c)
+        if c.status == "fail":
+            line_fail[r] = (c, c.difference)
+
+    amounts = [g.cell(r, "amount") for r in line_rows]
+    subtotal = next((g.cell(r, "amount") for r in g.rows("subtotal")), None)
+    total = next((g.cell(r, "amount") for r in g.rows("total")), None)
+    taxes = [g.cell(r, "amount") for r in g.rows("tax")]
+    discounts = [g.cell(r, "amount") for r in g.rows("discount")]
+
+    # sum(line_items) = subtotal, or = total (after tax and discount) if no subtotal
+    sum_target = subtotal or total
+    if line_rows and sum_target is not None:
+        extra = [] if subtotal else taxes + discounts
+        cid = f"sum_lines:{g.table.id}"
+        why = _unusable_reason(amounts + extra + [sum_target])
+        if why:
+            checks.append(_skipped("sum_lines", cid, amounts + extra, f"A line amount is {why}.",
+                                   sum_target))
+        else:
+            expected = sum(absval(a) for a in amounts)
+            if not subtotal:
+                expected += sum(absval(t) for t in taxes) - sum(abs(absval(d)) for d in discounts)
+            parts = amounts + extra
+            tol = len(parts) * max(half_unit(v) for v in parts + [sum_target])
+            name = "Subtotal" if subtotal else "Total"
+            c = _compare("sum_lines", cid, parts, sum_target, expected, tol,
+                         f"Lines add up to {fmt(expected, sum_target)}, matching the {name.lower()}.",
+                         f"Lines add up to {fmt(expected, sum_target)}, "
+                         f"{name.lower()} says {fmt(absval(sum_target), sum_target)}.",
+                         sum_rule=True)
+            if c.status == "fail":
+                _attribute_line(c, line_fail, g, line_rows, sum_target, name)
+            checks.append(c)
+
+    # subtotal + tax - discount = total
+    if subtotal is not None and total is not None:
+        cid = f"subtotal_tax_total:{g.table.id}"
+        parts = [subtotal] + taxes + discounts
+        why = _unusable_reason(parts + [total])
+        if why:
+            checks.append(_skipped("subtotal_tax_total", cid, parts,
+                                   f"Subtotal, tax or discount is {why}.", total))
+        else:
+            expected = (absval(subtotal) + sum(absval(t) for t in taxes)
+                        - sum(abs(absval(d)) for d in discounts))
+            tol = len(parts) * max(half_unit(v) for v in parts + [total])
+            checks.append(_compare(
+                "subtotal_tax_total", cid, parts, total, expected, tol,
+                f"Subtotal plus tax less discount is {fmt(expected, total)}, matching the total.",
+                f"Subtotal plus tax less discount is {fmt(expected, total)}, "
+                f"total says {fmt(absval(total), total)}.", sum_rule=True))
+
+    # subtotal x tax_rate = tax, when a rate is shown
+    for r in g.rows("tax"):
+        rate, tax = g.cell(r, "tax_rate"), g.cell(r, "amount")
+        if rate is None or tax is None or subtotal is None:
+            continue
+        cid = f"tax_rate:{g.table.id}:r{r}"
+        why = _unusable_reason([subtotal, rate, tax])
+        if why:
+            checks.append(_skipped("tax_rate", cid, [subtotal, rate, tax],
+                                   f"Subtotal, tax rate or tax is {why}.", tax))
+            continue
+        expected = absval(subtotal) * rate_of(rate)
+        tol = max(half_unit(subtotal), half_unit(tax))
+        checks.append(_compare(
+            "tax_rate", cid, [subtotal, rate], tax, expected, tol,
+            f"{fmt(absval(subtotal), subtotal)} x {rate.raw_text} = {fmt(expected, tax)}, "
+            f"matching the tax.",
+            f"{fmt(absval(subtotal), subtotal)} x {rate.raw_text} = {fmt(expected, tax)}, "
+            f"tax says {fmt(absval(tax), tax)}."))
+    return checks
+
+
+def _attribute_line(c: Check, line_fail: dict, g: Grid, line_rows: list[int],
+                    target: ExtractedValue, name: str) -> None:
+    """Blame: if the sum's residual equals exactly one line's qty x price
+    discrepancy, blame that line's amount; the target is consistent with the
+    corrected line. Otherwise the failure cannot be isolated."""
+    residual = c.expected - c.actual  # sum of printed lines minus printed target
+    matches = [r for r, (_, d) in line_fail.items() if abs(residual - d) <= c.tolerance]
+    if len(matches) == 1:
+        r = matches[0]
+        line_check, _ = line_fail[r]
+        amount = g.cell(r, "amount")
+        n = line_rows.index(r) + 1
+        c.blame = [amount.id]
+        line_check.blame = [amount.id]
+        c.detail += (f" The difference of {fmt(abs(residual), target)} is exactly line {n}'s "
+                     f"error. {name} is consistent with the corrected line.")
+        line_check.detail += f" The {name.lower()} agrees with the corrected amount."
+    else:
+        c.detail += " Could not isolate which line is wrong."
+
+
+# ---------- bank statements ----------
+
+def _bank(g: Grid) -> list[Check]:
+    tid = g.table.id
+    checks: list[Check] = []
+    bal_rows = [r for r in sorted({r for r, _ in g.cells}) if g.cell(r, "balance") is not None
+                and g.row_role(r) != "header"]
+    roll: list[Check] = []
+    for prev, cur in zip(bal_rows, bal_rows[1:]):
+        b0, b1 = g.cell(prev, "balance"), g.cell(cur, "balance")
+        d, cr = g.cell(cur, "debit"), g.cell(cur, "credit")
+        cid = f"rollforward:{tid}:r{cur}"
+        present = [b0] + [v for v in (d, cr) if v is not None]
+        why = _unusable_reason(present + [b1])
+        if why:
+            c = _skipped("rollforward", cid, present, f"{g.label(cur)}: an input is {why}.", b1)
+            checks.append(c)
+            roll.append(c)
+            continue
+        expected = absval(b0) + (absval(cr) if cr else ZERO) - (abs(absval(d)) if d else ZERO)
+        tol = max(half_unit(v) for v in present + [b1])
+        c = _compare("rollforward", cid, present, b1, expected, tol,
+                     f"{g.label(cur)}: balance {fmt(absval(b1), b1)} rolls forward.",
+                     f"{g.label(cur)}: previous balance {fmt(absval(b0), b0)}"
+                     f"{' plus ' + fmt(absval(cr), cr) if cr else ''}"
+                     f"{' less ' + fmt(abs(absval(d)), d) if d else ''} is {fmt(expected, b1)}, "
+                     f"statement says {fmt(absval(b1), b1)}.")
+        checks.append(c)
+        roll.append(c)
+    _attribute_balance(roll, g)
+
+    # opening + sum(credits) - sum(debits) = closing
+    opening_rows = g.rows("opening_balance") or bal_rows[:1]
+    closing_rows = g.rows("closing_balance") or bal_rows[-1:]
+    if opening_rows and closing_rows and opening_rows[0] != closing_rows[-1]:
+        o, cl = g.cell(opening_rows[0], "balance"), g.cell(closing_rows[-1], "balance")
+        between = [r for r in sorted({r for r, _ in g.cells})
+                   if opening_rows[0] < r <= closing_rows[-1]]
+        credits = [v for r in between if (v := g.cell(r, "credit")) is not None]
+        debits = [v for r in between if (v := g.cell(r, "debit")) is not None]
+        cid = f"opening_closing:{tid}"
+        parts = [o] + credits + debits
+        why = _unusable_reason(parts + [cl])
+        if why:
+            checks.append(_skipped("opening_closing", cid, parts,
+                                   f"Opening balance, a debit or a credit is {why}.", cl))
+        else:
+            expected = (absval(o) + sum(absval(v) for v in credits)
+                        - sum(abs(absval(v)) for v in debits))
+            tol = len(parts) * max(half_unit(v) for v in parts + [cl])
+            checks.append(_compare(
+                "opening_closing", cid, parts, cl, expected, tol,
+                f"Opening balance plus credits less debits is {fmt(expected, cl)}, "
+                f"matching the closing balance.",
+                f"Opening balance plus credits less debits is {fmt(expected, cl)}, "
+                f"closing balance says {fmt(absval(cl), cl)}.", sum_rule=True))
+    return checks
+
+
+def _attribute_balance(roll: list[Check], g: Grid) -> None:
+    """One misprinted balance breaks two neighbouring roll-forwards with equal
+    and opposite differences. If so, and only then, blame that balance."""
+    for a, b in zip(roll, roll[1:]):
+        if a.status != "fail" or b.status != "fail":
+            continue
+        tol = a.tolerance + b.tolerance
+        if abs(a.difference + b.difference) <= tol:
+            a.blame = [a.target_id]
+            b.blame = [a.target_id]
+            a.detail += " The next row agrees with the corrected balance, so this balance is misprinted."
+            b.detail += " This follows from the misprinted balance on the previous row."
+    for c in roll:
+        if c.status == "fail" and not c.blame:
+            c.detail += " Could not isolate which figure is wrong."
+
+
+# ---------- generic column sums (annual report style) ----------
+
+def _columns(g: Grid) -> list[Check]:
+    """sum(components) = total row, per numeric column, when row roles say so.
+    Components are the line_item rows since the previous subtotal or total."""
+    checks: list[Check] = []
+    cols = sorted({c for _, c in g.cells if g.col_role(c) not in ("label", "quantity",
+                                                                    "unit_price", "tax_rate")})
+    rows = sorted({r for r, _ in g.cells} | set(range(len(g.table.row_roles))))
+    for col in cols:
+        segment: list[ExtractedValue] = []
+        missing = False
+        for r in rows:
+            role = g.row_role(r)
+            v = g.cells.get((r, col))
+            if role == "line_item":
+                if v is None:
+                    missing = True
+                else:
+                    segment.append(v)
+            elif role in ("subtotal", "total"):
+                if v is not None and segment:
+                    cid = f"sum_column:{g.table.id}:c{col}:r{r}"
+                    why = "missing" if missing else _unusable_reason(segment + [v])
+                    if why:
+                        checks.append(_skipped("sum_column", cid, segment,
+                                               f"{g.label(r)}: a component is {why}.", v))
+                    else:
+                        expected = sum(absval(x) for x in segment)
+                        tol = len(segment) * max(half_unit(x) for x in segment + [v])
+                        checks.append(_compare(
+                            "sum_column", cid, segment, v, expected, tol,
+                            f"{g.label(r)}: components add up to {fmt(expected, v)}.",
+                            f"{g.label(r)}: components add up to {fmt(expected, v)}, "
+                            f"document says {fmt(absval(v), v)}. Could not isolate which "
+                            f"component is wrong.", sum_rule=True))
+                segment, missing = [], False
+    return checks

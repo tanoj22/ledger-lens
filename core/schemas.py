@@ -41,7 +41,7 @@ class ExtractedValue(BaseModel):
     col: int | None = None
     role: str | None = None  # column or row role this value plays
     role_confidence: float | None = None
-    label: str = ""
+    label: str = ""  # the row or item label as printed, e.g. "Training session"
     location_kind: Literal["table", "text"]
     # Set by the source verifier (code), never by the extractor.
     source_status: SourceStatus | None = None
@@ -63,10 +63,15 @@ class Check(BaseModel):
     rule_id: str
     status: Literal["pass", "fail", "skipped"]
     value_ids: list[str] = Field(default_factory=list)
+    target_id: str | None = None  # the printed figure compared against the computed one
     expected: Decimal | None = None
     actual: Decimal | None = None
     difference: Decimal | None = None
     tolerance: Decimal | None = None
+    # pass with a nonzero difference that is inside the rounding tolerance
+    within_tolerance: bool = False
+    # value ids this failure is attributed to; empty means it could not be isolated
+    blame: list[str] = Field(default_factory=list)
     detail: str = ""
 
 
