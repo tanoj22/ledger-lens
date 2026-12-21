@@ -15,6 +15,10 @@ from core.pipeline import run
 from core.schemas import Report
 from llm.base import get_mode
 
+SESSION_LIVE_CAP = 10  # live uploads per browser session (spec)
+SESSION_CAP_NOTE = ("This session has used its 10 AI reviews, so this file was checked "
+                    "with rules only.")
+
 log = logging.getLogger("review_board.app")
 
 SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
@@ -32,6 +36,7 @@ MODE_BADGES = {
     "live": ("Live", "green"),
     "mock": ("Mock", "blue"),
     "degraded": ("Degraded (no AI, rules only)", "orange"),
+    "none": ("No extraction ran", "gray"),
 }
 VERDICT_LABEL = {"rejected": "Rejected", "flagged": "Flagged", "verified": "Verified"}
 VERDICT_ORDER = {"rejected": 0, "flagged": 1, "verified": 2}
@@ -53,20 +58,42 @@ def _state():
     ss.setdefault("selected_from", None)
     ss.setdefault("page", 1)
     ss.setdefault("upload_id", None)
+    ss.setdefault("live_runs", 0)      # uploads that were allowed to call the API
     return ss
 
 
-def review(name: str, data: bytes) -> None:
+def _daily_cap_left() -> int:
+    from llm.anthropic_provider import DAILY_CAP
+    return DAILY_CAP.remaining()
+
+
+def review(name: str, data: bytes, sample: bool = False) -> None:
+    """Samples always replay recorded fixtures. Only uploads call the API, and
+    only while the session cap and the app's daily cap allow it."""
     ss = _state()
-    report = run(data)
+    note = ""
+    if sample:
+        report = run(data, mode="mock")
+    elif get_mode() != "live":
+        report = run(data)
+    elif ss.live_runs >= SESSION_LIVE_CAP:
+        note = SESSION_CAP_NOTE
+        report = run(data, use_provider=False)
+    elif _daily_cap_left() <= 0:
+        from llm.anthropic_provider import CAP_MESSAGE
+        note = CAP_MESSAGE
+        report = run(data, use_provider=False)
+    else:
+        ss.live_runs += 1
+        report = run(data, mode="live")
     ss.runs += 1
-    ss.result = {"name": name, "data": data, "report": report}
+    ss.result = {"name": name, "data": data, "report": report, "note": note}
     ss.selected, ss.selected_from, ss.page = None, None, 1
 
 
 def load_sample(filename: str) -> None:
     path = SAMPLES_DIR / filename
-    review(filename, path.read_bytes())
+    review(filename, path.read_bytes(), sample=True)
 
 
 def select_value(vid: str | None, source: str) -> None:
@@ -102,13 +129,15 @@ def header() -> None:
     with badge:
         st.badge(label, color=color)
     runs.caption(f"Reviews this session: {ss.runs}")
+    if get_mode() == "live":
+        runs.caption(f"AI reviews left: {max(0, SESSION_LIVE_CAP - ss.live_runs)}")
     st.caption("Specialist checkers test every number in an invoice, bank statement or annual "
                "report page. The board gives each one a verdict, verified, flagged or rejected, "
                "with the reason and where it is on the page.")
 
 
 def sample_buttons() -> None:
-    st.markdown("**Try a sample**")
+    st.markdown("**Try a sample** (samples replay recorded AI output and never call the API)")
     available = [(label, f) for label, f in SAMPLES if (SAMPLES_DIR / f).exists()]
     cols = st.columns(len(available))
     for i, (col, (label, filename)) in enumerate(zip(cols, available)):
@@ -170,6 +199,8 @@ def show_report() -> None:
     res = ss.result
     report: Report = res["report"]
     st.markdown(f"#### {res['name']}")
+    if res.get("note"):
+        st.info(res["note"])
 
     if report.status in ("rejected", "error"):
         st.error(report.status_reason)
@@ -225,6 +256,13 @@ def show_report() -> None:
                                      else "Found in document only")
                     rows.append(r)
                 value_table(rows, "tbl_verified")
+
+        if report.ignored:
+            with st.expander(f"Ignored (not financial figures) ({len(report.ignored)})",
+                             expanded=False):
+                st.caption("Dates, identifiers and other numbers get no verdict.")
+                st.dataframe([{"Value": v.raw_text, "Kind": v.kind, "Where": where(v)}
+                              for v in report.ignored], hide_index=True, width="stretch")
 
     with left:
         pages = report.pages_processed

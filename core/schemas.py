@@ -15,9 +15,13 @@ ColumnRole = Literal["quantity", "unit_price", "amount", "tax_rate", "debit",
                      "credit", "balance", "label", "other"]
 RowRole = Literal["line_item", "subtotal", "tax", "discount", "total",
                   "opening_balance", "transaction", "closing_balance", "header", "other"]
+# Only amount, quantity and rate get verdicts; the rest are listed as ignored.
+ValueKind = Literal["amount", "quantity", "rate", "date", "identifier", "other"]
+FINANCIAL_KINDS = ("amount", "quantity", "rate")
 SourceStatus = Literal["found_exact", "found_normalized", "found_other_page", "not_found"]
 DocStatus = Literal["ok", "no_text_layer", "rejected", "error"]
-Mode = Literal["live", "mock", "degraded"]
+# "none": no extraction ran (rejected file, no text layer, or an internal error).
+Mode = Literal["live", "mock", "degraded", "none"]
 
 
 class Token(BaseModel):
@@ -43,6 +47,7 @@ class ExtractedValue(BaseModel):
     role_confidence: float | None = None
     label: str = ""  # the row or item label as printed, e.g. "Training session"
     location_kind: Literal["table", "text"]
+    kind: ValueKind = "amount"
     # Set by the source verifier (code), never by the extractor.
     source_status: SourceStatus | None = None
     source_page: int | None = None  # page where the match was found
@@ -101,6 +106,8 @@ class Report(BaseModel):
     tables: list[Table] = Field(default_factory=list)
     checks: list[Check] = Field(default_factory=list)
     verdicts: list[Verdict] = Field(default_factory=list)
+    # Numbers that are not financial figures (dates, identifiers): no verdict.
+    ignored: list[ExtractedValue] = Field(default_factory=list)
     summary: str = ""
     warnings: list[str] = Field(default_factory=list)
 
@@ -128,6 +135,7 @@ class ValueOut(BaseModel):
     col: int | None = None
     label: str = ""
     role: str | None = None
+    kind: ValueKind | None = None  # None: code infers it from the role
     unit_multiplier: Decimal = Decimal(1)
     confidence: float | None = Field(default=None, ge=0, le=1)
 

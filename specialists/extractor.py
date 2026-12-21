@@ -17,7 +17,7 @@ import logging
 from dataclasses import dataclass, field
 
 from core.pdf import IntakeResult, TableCandidate, table_candidates
-from core.schemas import ExtractedValue, ExtractionOut, Table
+from core.schemas import FINANCIAL_KINDS, ExtractedValue, ExtractionOut, Table
 from llm import heuristic
 from llm.base import LLMProvider, call_validated
 
@@ -40,6 +40,8 @@ values: every number in the tables, plus numbers in the prose that state an amou
     -> "4200000000"), table unit multiplier NOT applied.
   page, location_kind ("table" or "text"), table_id/row/col for table cells (indices from
     the candidate), label (the row label as printed), role, unit_multiplier,
+  kind: amount (money), quantity, rate (percent), date, identifier (invoice number,
+    account number, phone) or other.
   confidence: 0 to 1, how sure you are of the role.
 Copy numbers exactly. Do not correct arithmetic. Do not invent numbers."""
 
@@ -125,8 +127,11 @@ def _check(out: ExtractionOut, cands: list[TableCandidate],
             text_n += 1
             vid = f"p{v.page}.text{text_n}"
             mult = v.unit_multiplier
+        kind, note = _kind(v, tables.get(v.table_id or "") if v.location_kind == "table" else None)
+        if note:
+            warnings.append(note)
         values.append(ExtractedValue(
-            id=vid, raw_text=v.raw_text, value=v.value,
+            id=vid, raw_text=v.raw_text, value=v.value, kind=kind,
             unit_multiplier=mult if v.role != "tax_rate" else 1,
             page=v.page, table_id=v.table_id if v.location_kind == "table" else None,
             row=v.row if v.location_kind == "table" else None,
@@ -134,3 +139,32 @@ def _check(out: ExtractionOut, cands: list[TableCandidate],
             role=v.role, role_confidence=v.confidence, label=v.label,
             location_kind=v.location_kind))
     return values, list(tables.values()), warnings
+
+
+_ROLE_KIND = {"quantity": "quantity", "tax_rate": "rate", "unit_price": "amount",
+              "amount": "amount", "debit": "amount", "credit": "amount", "balance": "amount"}
+
+
+def _kind(v, table: Table | None) -> tuple[str, str]:
+    """Code decides the kind when the evidence is clear, so a figure cannot be
+    hidden from review by calling it a date or an identifier.
+      1. a cell in a money, quantity or rate column takes that column's kind
+      2. a value with a currency sign or % is an amount or a rate
+      3. otherwise the extractor's kind, or one inferred from its role
+    Returns (kind, warning or "")."""
+    said = v.kind
+    forced = None
+    if table is not None and v.col is not None and v.col < len(table.column_roles):
+        forced = _ROLE_KIND.get(table.column_roles[v.col])
+    if forced is None and v.role in _ROLE_KIND:
+        forced = _ROLE_KIND[v.role]
+    if forced is None and any(c in v.raw_text for c in "$€£₹"):
+        forced = "amount"
+    if forced is None and "%" in v.raw_text:
+        forced = "rate"
+    if forced is not None:
+        if said is not None and said != forced and said not in FINANCIAL_KINDS:
+            return forced, (f"{v.raw_text} was labeled {said} but sits where a financial "
+                            f"figure belongs, so it is reviewed as {forced}.")
+        return forced, ""
+    return said or "amount", ""

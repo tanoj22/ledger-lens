@@ -215,3 +215,60 @@ def test_live_without_provider_is_degraded(monkeypatch):
 def test_extractor_never_raises_on_garbage():
     ex = extract(b"garbage", intake(b"garbage"), None)
     assert ex.values == []
+
+
+# ---------- value kinds ----------
+
+def _kind_payload(extra_values):
+    p = _invoice_payload()
+    p["values"] += extra_values
+    return p
+
+
+def test_kinds_split_financial_from_ignored(tmp_path):
+    from core.pipeline import run
+    data, r, h = _load("invoice_wrong_line")
+    extra = [
+        {"raw_text": "2026", "value": "2026", "page": 1, "location_kind": "text",
+         "label": "Invoice date", "kind": "date"},
+        {"raw_text": "1042", "value": "1042", "page": 1, "location_kind": "text",
+         "label": "Invoice number", "kind": "identifier"},
+    ]
+    rep = run(data, provider=_fixture(tmp_path, h, _kind_payload(extra)))
+    assert {v.raw_text for v in rep.ignored} == {"2026", "1042"}
+    assert all(d.value_id not in {v.id for v in rep.ignored} for d in rep.verdicts)
+    assert len(rep.verdicts) == 6
+
+
+def test_heuristic_sets_kinds():
+    data, r, _ = _load("invoice_clean")
+    ex = extract(data, r, None)
+    kinds = {v.raw_text: v.kind for v in ex.values}
+    assert kinds["12"] == "quantity" and kinds["8.25%"] == "rate" and kinds["$540.00"] == "amount"
+
+
+def test_kind_cannot_hide_a_figure_in_an_amount_column(tmp_path):
+    data, r, h = _load("invoice_wrong_line")
+    p = _invoice_payload()
+    for v in p["values"]:
+        if v["raw_text"] == "$504.00":
+            v["kind"] = "identifier"  # e.g. a model talked into hiding the wrong line
+    ex = extract(data, r, _fixture(tmp_path, h, p))
+    v = next(v for v in ex.values if v.raw_text == "$504.00")
+    assert v.kind == "amount"
+    assert any("labeled identifier" in w for w in ex.warnings)
+
+
+def test_currency_text_value_cannot_be_hidden(tmp_path):
+    data, r, h = _load("invoice_wrong_line")
+    p = _invoice_payload()
+    p["values"].append({"raw_text": "$3,128.40", "value": "3128.40", "page": 1,
+                        "location_kind": "text", "kind": "other"})
+    ex = extract(data, r, _fixture(tmp_path, h, p))
+    assert next(v for v in ex.values if v.location_kind == "text").kind == "amount"
+
+
+def test_missing_kind_inferred_from_role(tmp_path):
+    data, r, h = _load("invoice_wrong_line")
+    ex = extract(data, r, _fixture(tmp_path, h, _invoice_payload()))  # no kind fields
+    assert {v.kind for v in ex.values} == {"quantity", "amount"}

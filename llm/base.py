@@ -19,6 +19,10 @@ class LLMError(RuntimeError):
     """Provider unavailable, missing recording, timeout, refusal, or bad output."""
 
 
+class LLMFatalError(LLMError):
+    """A failure a retry cannot fix (bad key, daily cap reached). No retry."""
+
+
 class LLMProvider(Protocol):
     name: str      # "live" or "mock", used as the run's mode when the call succeeds
     retries: int   # extra attempts after a failure (live: 1, mock: 0)
@@ -37,12 +41,15 @@ def get_provider(doc_hash: str, mode: str | None = None) -> LLMProvider | None:
     mode = mode or get_mode()
     try:
         if mode == "live":
-            from llm.anthropic_provider import AnthropicProvider  # built at M9
+            from llm.anthropic_provider import AnthropicProvider
             return AnthropicProvider()
         from llm.mock_provider import MockProvider
         return MockProvider(doc_hash)
-    except Exception as e:  # missing key, missing module, bad config
+    except LLMError as e:  # our own messages never contain the key
         log.warning("no provider for mode %s: %s", mode, e)
+        return None
+    except Exception as e:  # missing module, bad config: type name only
+        log.warning("no provider for mode %s (%s)", mode, type(e).__name__)
         return None
 
 
@@ -64,6 +71,10 @@ def call_validated(provider: LLMProvider | None, kind: str, prompt: str,
             return out, ""
         except ValidationError as e:
             reason = f"The AI response did not match the expected format ({e.error_count()} errors)."
+        except LLMFatalError as e:
+            reason = str(e)
+            log.warning("%s call failed: %s", kind, reason)
+            break
         except LLMError as e:
             reason = str(e)
         except Exception as e:  # SDK errors, timeouts, anything else

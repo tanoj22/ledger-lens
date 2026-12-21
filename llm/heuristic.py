@@ -69,6 +69,10 @@ def _label_col(roles: list[str], rows: list[list[str]]) -> int | None:
     return None
 
 
+def _kind_for_role(role: str) -> str:
+    return {"quantity": "quantity", "tax_rate": "rate"}.get(role, "amount")
+
+
 def extract(candidates: list[TableCandidate], page_texts: list[str]) -> ExtractionOut:
     tables: list[TableOut] = []
     values: list[ValueOut] = []
@@ -105,7 +109,7 @@ def extract(candidates: list[TableCandidate], page_texts: list[str]) -> Extracti
                         found.append(ValueOut(
                             raw_text=m.group(0), value=p.value, page=cand.page,
                             location_kind="table", table_id=cand.id, row=ri, col=ci,
-                            label=label, role="tax_rate"))
+                            label=label, role="tax_rate", kind="rate"))
                     continue
                 p = parse_number(cell)
                 if p is None:
@@ -113,7 +117,7 @@ def extract(candidates: list[TableCandidate], page_texts: list[str]) -> Extracti
                 found.append(ValueOut(
                     raw_text=cell, value=p.value, page=cand.page, location_kind="table",
                     table_id=cand.id, row=ri, col=ci, label=label, role=roles[ci],
-                    unit_multiplier=mult))
+                    kind=_kind_for_role(roles[ci]), unit_multiplier=mult))
         if not found:
             continue  # a table with no numbers is not a candidate for review
         tables.append(TableOut(id=cand.id, page=cand.page, column_roles=roles,
