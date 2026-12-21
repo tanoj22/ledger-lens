@@ -1,11 +1,10 @@
 """Record live extraction output as mock fixtures, then compare live and mock counts.
 
 Usage (needs the live provider's settings in the environment or .streamlit/secrets.toml:
-REVIEWBOARD_PROVIDER, and REVIEWBOARD_BASE_URL / REVIEWBOARD_API_KEY / REVIEWBOARD_MODEL
-for openai_compat, or ANTHROPIC_API_KEY for anthropic):
+REVIEWBOARD_BASE_URL / REVIEWBOARD_API_KEY / REVIEWBOARD_MODEL):
     python scripts/record_fixtures.py            # every sample with a text layer
     python scripts/record_fixtures.py invoice_wrong_line.pdf
-    python scripts/record_fixtures.py --model claude-haiku-5-5 --compare
+    python scripts/record_fixtures.py --model other-model-name --compare
         # run live with another model, save nothing, and compare its counts
         # with the recorded fixtures (mock mode)
 

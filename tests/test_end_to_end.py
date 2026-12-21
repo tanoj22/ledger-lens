@@ -20,7 +20,6 @@ NAMES = ["invoice_clean", "invoice_wrong_line", "invoice_wrong_qty", "invoice_in
 @pytest.fixture(autouse=True)
 def _mock_mode(monkeypatch):
     monkeypatch.setenv("REVIEWBOARD_LLM_MODE", "mock")
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
 
 
 @pytest.mark.parametrize("name", NAMES)

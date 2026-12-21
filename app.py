@@ -1,4 +1,4 @@
-"""Review Board: Streamlit UI.
+"""Ledger Lens: Streamlit UI.
 
 All user data lives in st.session_state, so each browser session has its own
 file, report and selection. Nothing about a run is kept at module level or in
@@ -130,7 +130,7 @@ def header() -> None:
     mode = ss.result["report"].mode if ss.result else get_mode()
     label, color = MODE_BADGES.get(mode, MODE_BADGES["degraded"])
     title, badge, runs = st.columns([5, 2, 2], vertical_alignment="center")
-    title.markdown("## Review Board")
+    title.markdown("## Ledger Lens")
     with badge:
         st.badge(label, color=color)
     runs.caption(f"Reviews this session: {ss.runs}")
@@ -339,7 +339,7 @@ def specialists(report: Report) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Review Board", layout="wide")
+    st.set_page_config(page_title="Ledger Lens", layout="wide")
     _state()
     header()
     sample_buttons()

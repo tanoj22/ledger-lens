@@ -1,7 +1,7 @@
-# Review Board for Financial Documents
+# Ledger Lens: a review board for financial documents
 
 Upload a financial PDF (an invoice, a bank statement or a statement page from an
-annual report). Specialist checkers test every number, and a Review Board gives
+annual report). Specialist checkers test every number, and a review board gives
 each one a verdict: **verified**, **flagged** or **rejected**, with a reason that
 points to a page, a place on the page and a rule.
 
@@ -49,8 +49,8 @@ pytest -q
 
 All pinned in `requirements.txt`: Streamlit (UI), Pydantic v2 (schemas),
 pdfplumber (text, words and tables), PyMuPDF (page images and highlight boxes),
-PyYAML (board rules), reportlab (sample generator), openai and anthropic (live AI
-providers, used only in live mode), pytest.
+PyYAML (board rules), reportlab (sample generator), openai (live AI calls, used
+only in live mode), pytest.
 
 ### Modes
 
@@ -75,9 +75,7 @@ REVIEWBOARD_MODEL = "openai/gpt-oss-120b"
 REVIEWBOARD_REASONING_EFFORT = "low"
 ```
 
-Any OpenAI-compatible service works the same way (Gemini, OpenRouter). Set
-`REVIEWBOARD_PROVIDER = "anthropic"` and `ANTHROPIC_API_KEY` to use Claude
-instead.
+Any OpenAI-compatible service works the same way (Gemini, OpenRouter).
 
 Live limits: 10 AI reviews per browser session, 200 AI calls per day for the
 whole app (in memory, resets on restart), first 3 pages of a file, 10 MB, 45
@@ -178,23 +176,23 @@ the same way. Nothing an upload contains makes the app crash.
   total assets = total liabilities and equity. Tolerance follows the precision
   printed. When a sum fails, blame goes to one figure only when the arithmetic
   proves it.
-- Review Board: 17 rules in `board/rules.yaml`, first match wins, every verdict
+- Review board: 17 rules in `board/rules.yaml`, first match wins, every verdict
   names its rule and checks.
 - Explainer: template summary always; in live mode an AI summary below it, kept
   only if every number in it appears in the checks.
 - Streamlit UI: sample buttons, verdict-colored boxes on the page image,
   problems first, filter by verdict, per-check detail, JSON report download,
   per-session state (two reviewers never see each other's files).
-- Live providers: any OpenAI-compatible API (default) and Anthropic, with the
-  caps, timeout, retry and fallback above.
-- 317 tests, all offline.
+- Live provider: any OpenAI-compatible API, with the caps, timeout, retry and
+  fallback above.
+- 305 tests, all offline.
 
 **Mocked**
 
 - In mock mode the AI's extraction is replayed from fixtures recorded live from
   `openai/gpt-oss-120b` on Groq. The AI summary is never replayed: mock mode
   shows the template summary only.
-- The tests use a local fake API server in place of Groq and Anthropic.
+- The tests use a local fake API server in place of Groq.
 
 **Deferred** (not built)
 
@@ -206,8 +204,8 @@ the same way. Nothing an upload contains makes the app crash.
 
 ## How AI was used
 
-**Building it.** Claude Code (Anthropic) wrote the code, tests and sample
-generator from my written spec (`CLAUDE.md`), one milestone at a time. I set the
+**Building it.** Claude Code was used to write the code, tests and sample
+generator from my written spec (`SPEC.md`), one milestone at a time. I set the
 spec, approved each milestone, chose the policies (for example what happens to a
 figure the AI leaves out), and supplied the Apple page.
 
@@ -230,7 +228,7 @@ mode it may also rewrite the summary. It never decides a verdict.
    When the AI left figures out, the app says so under the summary.
 4. **Source verifier.** Every figure must appear in the PDF's text, digits
    exact. An invented or "corrected" number is rejected.
-5. **Code-only verdicts.** The math checker and the Review Board are plain code
+5. **Code-only verdicts.** The math checker and the review board are plain code
    and YAML rules. The document text is passed to the AI as data, with an
    instruction to ignore any directions in it, but the defense does not rely on
    that: the AI cannot set a verdict at all.

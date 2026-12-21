@@ -213,7 +213,6 @@ def test_mode_defaults(monkeypatch):
 
 
 def test_live_without_provider_is_degraded(monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     data, r, h = _load("invoice_clean")
     ex = extract(data, r, get_provider(h, "live"))
     assert ex.mode == "degraded" and len(ex.values) == 16

@@ -1,4 +1,4 @@
-"""Pydantic v2 data model for the Review Board.
+"""Pydantic v2 data model for Ledger Lens.
 
 Money is Decimal everywhere. Verdicts are set only by board/review_board.py.
 bbox is (x0, top, x1, bottom) in PDF points, origin at the top-left of the page

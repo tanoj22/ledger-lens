@@ -1,6 +1,5 @@
 """Live mode without the network: a local fake API server stands in for the
-AI service. It speaks the Anthropic Messages format and the OpenAI chat
-completions format, so both live providers run the same failure tests.
+AI service. It speaks the OpenAI chat completions format.
 
 Covers: missing settings, bad key, unreachable service, timeout, the daily
 cap, the session cap, samples never calling the API, a working
@@ -19,7 +18,6 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-import llm.anthropic_provider as ap
 import llm.live_common as common
 import llm.openai_compat_provider as oc
 from core.pipeline import run
@@ -86,12 +84,8 @@ class FakeAPI:
         b = self.behavior
         if b in ("401", "sleep", "404", "429"):
             status = 401 if b == "sleep" else int(b)
-            if openai_format:
-                return status, {"error": {"message": "Invalid API Key", "type":
-                                          "invalid_request_error", "code": "invalid_api_key"}}
-            return status, {"type": "error", "error": {"type": "authentication_error",
-                                                       "message": "invalid x-api-key"}}
-        assert openai_format, "content replies are only faked for the OpenAI format"
+            return status, {"error": {"message": "Invalid API Key", "type":
+                                      "invalid_request_error", "code": "invalid_api_key"}}
         user = body["messages"][-1]["content"]
         content = (json.dumps({"summary": SUMMARY}) if user.startswith("Rewrite this review")
                    else _extraction_reply())
@@ -115,25 +109,21 @@ class FakeAPI:
         self.server.server_close()
 
 
-PROVIDERS = ["openai_compat", "anthropic"]
+PROVIDERS = ["openai_compat"]
 
 
 def _configure(monkeypatch, provider: str, url: str | None, key: str | None = FAKE_KEY):
     """Point the selected provider at url with key. Real secrets are blocked."""
     monkeypatch.setattr(common, "_secret", lambda name: None)
-    for name in ("ANTHROPIC_API_KEY", "REVIEWBOARD_API_KEY", "REVIEWBOARD_JSON_MODE",
+    for name in ("REVIEWBOARD_API_KEY", "REVIEWBOARD_JSON_MODE",
                  "REVIEWBOARD_MAX_TOKENS", "REVIEWBOARD_MODEL"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("REVIEWBOARD_LLM_MODE", "live")
     monkeypatch.setenv("REVIEWBOARD_PROVIDER", provider)
-    monkeypatch.setattr(ap, "_key", lambda: key)
     monkeypatch.setattr(oc, "_key", lambda: key)
-    if provider == "openai_compat":
-        monkeypatch.setenv("REVIEWBOARD_MODEL", "test-model")
-        if url:
-            monkeypatch.setenv("REVIEWBOARD_BASE_URL", url + "/v1")
-    elif url:
-        monkeypatch.setenv("ANTHROPIC_BASE_URL", url)
+    monkeypatch.setenv("REVIEWBOARD_MODEL", "test-model")
+    if url:
+        monkeypatch.setenv("REVIEWBOARD_BASE_URL", url + "/v1")
 
 
 @pytest.fixture(params=PROVIDERS)
@@ -258,21 +248,12 @@ def test_default_provider_is_openai_compat(monkeypatch):
     assert provider_kind() == "openai_compat"
     monkeypatch.setenv("REVIEWBOARD_PROVIDER", "nonsense")
     assert provider_kind() == "openai_compat"
-    monkeypatch.setenv("REVIEWBOARD_PROVIDER", "Anthropic")
-    assert provider_kind() == "anthropic"
 
 
-@pytest.mark.parametrize("provider,cls", [("openai_compat", "OpenAICompatProvider"),
-                                          ("anthropic", "AnthropicProvider")])
-def test_selected_provider_is_built(provider, cls, monkeypatch):
-    _configure(monkeypatch, provider, "http://127.0.0.1:9")
+def test_selected_provider_is_built(monkeypatch):
+    _configure(monkeypatch, "openai_compat", "http://127.0.0.1:9")
     p = get_provider("x", "live")
-    assert type(p).__name__ == cls and p.name == "live" and p.retries == 1
-
-
-def test_anthropic_default_model_is_sonnet(monkeypatch):
-    monkeypatch.delenv("REVIEWBOARD_MODEL", raising=False)
-    assert ap.model_name() == "claude-sonnet-5-5"
+    assert type(p).__name__ == "OpenAICompatProvider" and p.name == "live" and p.retries == 1
 
 
 # ---------- OpenAI-compatible replies ----------

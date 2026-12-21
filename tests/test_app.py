@@ -10,7 +10,6 @@ APP = str(Path(__file__).resolve().parent.parent / "app.py")
 @pytest.fixture(autouse=True)
 def _mock_mode(monkeypatch):
     monkeypatch.setenv("REVIEWBOARD_LLM_MODE", "mock")
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
 
 
 def _open():

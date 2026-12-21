@@ -1,7 +1,7 @@
 """Provider interface, mode selection, and the one safe way to call a provider.
 
 Modes (env REVIEWBOARD_LLM_MODE): "live" | "mock". Default "mock".
-Live provider (env REVIEWBOARD_PROVIDER): "openai_compat" (default) | "anthropic".
+Live provider (env REVIEWBOARD_PROVIDER): "openai_compat", any OpenAI-compatible API.
 "degraded" is not a setting: it is what a run becomes when the provider fails
 and the heuristic takes over. The UI shows it as "Degraded (no AI, rules only)".
 """
@@ -13,7 +13,7 @@ from pydantic import BaseModel, ValidationError
 log = logging.getLogger(__name__)
 
 MODES = ("live", "mock")
-PROVIDERS = ("openai_compat", "anthropic")
+PROVIDERS = ("openai_compat",)
 
 
 class LLMError(RuntimeError):
@@ -45,9 +45,6 @@ def provider_kind() -> str:
 
 def make_live_provider() -> LLMProvider:
     """The selected live provider. Raises LLMError when it is not configured."""
-    if provider_kind() == "anthropic":
-        from llm.anthropic_provider import AnthropicProvider
-        return AnthropicProvider()
     from llm.openai_compat_provider import OpenAICompatProvider
     return OpenAICompatProvider()
 

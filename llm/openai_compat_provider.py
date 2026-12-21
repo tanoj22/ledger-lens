@@ -10,14 +10,14 @@ Settings (environment first, then Streamlit secrets):
   REVIEWBOARD_REASONING_EFFORT optional low | medium | high, for reasoning models
                          such as gpt-oss; "low" spends fewer tokens per call
 
-Same rules as the Anthropic provider:
+Rules:
   - 45 s timeout per call; the SDK does not retry (max_retries=0), and
     call_validated retries once, then the caller falls back to the rules.
   - A refused key, or a request the service rejects as malformed (wrong model
     name, unsupported option), is not retried: a retry cannot fix it.
   - Every reply is parsed as JSON and validated against the Pydantic schema;
     a failure is a fallback trigger.
-  - The process-wide daily cap is shared with the Anthropic provider.
+  - Every call counts against the process-wide daily cap.
 Errors are reported by status code or exception type name only.
 """
 import json
