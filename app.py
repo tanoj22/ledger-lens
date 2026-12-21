@@ -64,8 +64,8 @@ def _state():
 
 
 def _daily_cap_left() -> int:
-    from llm.anthropic_provider import DAILY_CAP
-    return DAILY_CAP.remaining()
+    from llm import live_common
+    return live_common.DAILY_CAP.remaining()
 
 
 def review(name: str, data: bytes, sample: bool = False) -> None:
@@ -81,7 +81,7 @@ def review(name: str, data: bytes, sample: bool = False) -> None:
         note = SESSION_CAP_NOTE
         report = run(data, use_provider=False)
     elif _daily_cap_left() <= 0:
-        from llm.anthropic_provider import CAP_MESSAGE
+        from llm.live_common import CAP_MESSAGE
         note = CAP_MESSAGE
         report = run(data, use_provider=False)
     else:

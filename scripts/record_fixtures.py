@@ -1,6 +1,8 @@
 """Record live extraction output as mock fixtures, then compare live and mock counts.
 
-Usage (needs ANTHROPIC_API_KEY in the environment or .streamlit/secrets.toml):
+Usage (needs the live provider's settings in the environment or .streamlit/secrets.toml:
+REVIEWBOARD_PROVIDER, and REVIEWBOARD_BASE_URL / REVIEWBOARD_API_KEY / REVIEWBOARD_MODEL
+for openai_compat, or ANTHROPIC_API_KEY for anthropic):
     python scripts/record_fixtures.py            # every sample with a text layer
     python scripts/record_fixtures.py invoice_wrong_line.pdf
     python scripts/record_fixtures.py --model claude-haiku-5-5 --compare
@@ -15,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -22,8 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from core.pipeline import run  # noqa: E402
-from llm.anthropic_provider import AnthropicProvider, model_name  # noqa: E402
-from llm.base import LLMError  # noqa: E402
+from llm.base import LLMError, make_live_provider, provider_kind  # noqa: E402
 from llm.mock_provider import record  # noqa: E402
 
 SAMPLES = ROOT / "samples"
@@ -36,7 +38,7 @@ class Recorder:
 
     name = "live"
 
-    def __init__(self, inner: AnthropicProvider, doc_hash: str, sample: str):
+    def __init__(self, inner, doc_hash: str, sample: str):
         self.inner, self.doc_hash, self.sample = inner, doc_hash, sample
         self.retries = inner.retries
         self.saved: list[Path] = []
@@ -46,7 +48,7 @@ class Recorder:
         if kind == "extract":
             out = schema.model_validate(out)
             self.saved.append(record(self.doc_hash, kind, out,
-                                     note=f"Live {model_name()} output for {self.sample}."))
+                                     note=f"Live {provider_kind()} {self.inner.model} output for {self.sample}."))
         return out
 
 
@@ -72,13 +74,14 @@ def main(argv: list[str]) -> int:
         print(f"samples/{REQUIRED} is missing. Add it before recording fixtures.")
         return 2
     try:
-        live = AnthropicProvider()
+        live = make_live_provider()
     except LLMError as e:
         print(f"Cannot record: {e}")
         return 2
     files = [SAMPLES / n for n in names] if names else sorted(
         p for p in SAMPLES.glob("*.pdf") if p.name not in SKIP)
-    results = {"_model": model_name(), "_compare_only": args.compare}
+    results = {"_provider": provider_kind(), "_model": live.model,
+               "_compare_only": args.compare}
     for path in files:
         data = path.read_bytes()
         doc_hash = hashlib.sha256(data).hexdigest()
@@ -95,7 +98,7 @@ def main(argv: list[str]) -> int:
                               "live_warnings": live_report.warnings}
         print(path.name, json.dumps(lc), "| mock", json.dumps(mc),
               "| match" if all(same.values()) and verdicts_same else "| DIFFERENT")
-    suffix = f"_{model_name()}" if args.compare else ""
+    suffix = "_" + re.sub(r"[^A-Za-z0-9._-]", "_", live.model) if args.compare else ""
     out = ROOT / "llm" / "fixtures" / f"recording_report{suffix}.json"
     out.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"Wrote {out.relative_to(ROOT)}")

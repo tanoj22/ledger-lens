@@ -1,11 +1,11 @@
 """Provider interface, mode selection, and the one safe way to call a provider.
 
 Modes (env REVIEWBOARD_LLM_MODE): "live" | "mock". Default "mock".
+Live provider (env REVIEWBOARD_PROVIDER): "openai_compat" (default) | "anthropic".
 "degraded" is not a setting: it is what a run becomes when the provider fails
 and the heuristic takes over. The UI shows it as "Degraded (no AI, rules only)".
 """
 import logging
-import os
 from typing import Protocol
 
 from pydantic import BaseModel, ValidationError
@@ -13,6 +13,7 @@ from pydantic import BaseModel, ValidationError
 log = logging.getLogger(__name__)
 
 MODES = ("live", "mock")
+PROVIDERS = ("openai_compat", "anthropic")
 
 
 class LLMError(RuntimeError):
@@ -31,8 +32,24 @@ class LLMProvider(Protocol):
 
 
 def get_mode() -> str:
-    mode = (os.getenv("REVIEWBOARD_LLM_MODE") or "mock").strip().lower()
+    from llm.live_common import setting
+    mode = (setting("REVIEWBOARD_LLM_MODE") or "mock").lower()
     return mode if mode in MODES else "mock"
+
+
+def provider_kind() -> str:
+    from llm.live_common import setting
+    kind = (setting("REVIEWBOARD_PROVIDER") or "openai_compat").lower()
+    return kind if kind in PROVIDERS else "openai_compat"
+
+
+def make_live_provider() -> LLMProvider:
+    """The selected live provider. Raises LLMError when it is not configured."""
+    if provider_kind() == "anthropic":
+        from llm.anthropic_provider import AnthropicProvider
+        return AnthropicProvider()
+    from llm.openai_compat_provider import OpenAICompatProvider
+    return OpenAICompatProvider()
 
 
 def get_provider(doc_hash: str, mode: str | None = None) -> LLMProvider | None:
@@ -41,8 +58,7 @@ def get_provider(doc_hash: str, mode: str | None = None) -> LLMProvider | None:
     mode = mode or get_mode()
     try:
         if mode == "live":
-            from llm.anthropic_provider import AnthropicProvider
-            return AnthropicProvider()
+            return make_live_provider()
         from llm.mock_provider import MockProvider
         return MockProvider(doc_hash)
     except LLMError as e:  # our own messages never contain the key
