@@ -1,0 +1,29 @@
+# Thresholds and status order for rules.py. Edit here; rules.py has no hardcoded values.
+
+# Date the ledger is computed "as of". Fixed for tests and the demo.
+as_of_date: 2026-12-20
+
+# A will_fix/scheduled promise with no later landlord claim becomes
+# promise_outstanding once it is MORE than this many days old.
+stale_after_days: 30
+
+# Status rules, first match wins. Must list every status exactly once.
+status_priority:
+  - resolved               # tenant confirmed fixed
+  - conflict               # fixed claim + later EXIF photo or later tenant "it persists/returned"
+  - conflict_unverified    # fixed claim + later photo with user-entered/no trusted date only
+  - completed_unconfirmed  # fixed claim, no confirmation, no later evidence
+  - promise_outstanding    # stale will_fix/scheduled with no later claim
+  - no_response            # no landlord claims
+  - open                   # anything else
+
+# --- ClearLease portal (lifecycle.py) ---
+# A request the manager marked completed becomes "completed" (labeled Auto-confirmed, never
+# tenant-confirmed) once the tenant hasn't answered for MORE than this many days.
+auto_confirm_after_days: 7
+
+# Manager KPI: repeat issues whose recurrence was reported within this many days.
+repeat_issue_window_days: 90
+
+# stale_after_days (above) also marks submitted / in_progress requests as overdue when their
+# last status change is MORE than this many days old.
