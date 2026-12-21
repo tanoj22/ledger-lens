@@ -7,7 +7,7 @@ import pytest
 from samples.generate_samples import main as generate
 
 SAMPLES = Path(__file__).parent.parent / "samples"
-NAMES = ["invoice_clean", "invoice_wrong_line", "bank_statement_break",
+NAMES = ["invoice_clean", "invoice_wrong_line", "invoice_wrong_qty", "bank_statement_break",
          "scanned_invoice", "not_a_pdf"]
 
 

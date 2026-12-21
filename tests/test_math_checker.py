@@ -185,6 +185,9 @@ def test_line_wrong_but_subtotal_matches_printed_lines_not_blamed():
     assert one(checks, "sum_lines:t1").status == "pass"
     line3 = one(checks, "qty_x_price:t1:r3")
     assert line3.status == "fail" and line3.blame == []
+    # The subtotal used the printed amount: qty or price is the suspect, not the amount.
+    assert set(line3.suspects) == {"t1.r3.c1", "t1.r3.c2"}
+    assert "t1.r3.c3" in line3.corroborated
 
 
 def test_no_subtotal_sums_lines_plus_tax_to_total():

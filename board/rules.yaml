@@ -16,6 +16,12 @@ rules:
     verdict: rejected
     # A math check failed beyond tolerance and blame points to this value.
 
+  - id: suspect_input
+    verdict: flagged
+    # A failed check narrowed the error to a few inputs but not to one (for
+    # example the quantity or the unit price of a line whose amount the
+    # subtotal confirms). Each of them is flagged, none rejected.
+
   - id: math_failed_not_isolated
     verdict: flagged
     # A math check involving this value failed and blame could not be isolated.
@@ -49,16 +55,18 @@ rules:
     # A check involving this value could not run because an input is missing
     # or was not found in the document.
 
+  - id: corroborated_by_blame
+    verdict: verified
+    coverage: checked
+    # In a failed check whose error was pinned elsewhere, and another check
+    # confirms this value indirectly ("Confirmed indirectly: the subtotal
+    # matches 12 x $45.00."). Not a claim that it was checked on its own.
+    # Ahead of verified_checked so the reason says how it was confirmed.
+
   - id: verified_checked
     verdict: verified
     coverage: checked
     # Found in the document and at least one independent check passed.
-
-  - id: corroborated_by_blame
-    verdict: verified
-    coverage: checked
-    # An input to a failed check whose error was pinned on another value: the
-    # check that isolated the error relies on this value and agrees with it.
 
   - id: verified_source_only
     verdict: verified

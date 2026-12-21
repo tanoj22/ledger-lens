@@ -46,19 +46,24 @@ def _grid() -> TableStyle:
     ])
 
 
-def build_invoice(path: Path, shown_amount_override: dict[int, Decimal] | None = None) -> None:
+def build_invoice(path: Path, shown_amount_override: dict[int, Decimal] | None = None,
+                  lines: list[tuple[str, int, Decimal]] | None = None,
+                  shown_qty_override: dict[int, int] | None = None) -> None:
     """Invoice whose subtotal, tax and total are computed from the true amounts.
-    shown_amount_override replaces the printed amount on a line (1-based) only."""
+    shown_amount_override / shown_qty_override replace the printed amount or
+    quantity on a line (1-based) only."""
     override = shown_amount_override or {}
+    qty_override = shown_qty_override or {}
     styles = getSampleStyleSheet()
     doc = SimpleDocTemplate(str(path), pagesize=LETTER, title="Invoice INV-1042",
                             leftMargin=inch, rightMargin=inch, topMargin=inch)
     rows = [["Description", "Qty", "Unit Price", "Amount"]]
     subtotal = Decimal(0)
-    for i, (desc, qty, price) in enumerate(LINES, start=1):
+    for i, (desc, qty, price) in enumerate(lines or LINES, start=1):
         amount = (qty * price).quantize(CENT)
         subtotal += amount
-        rows.append([desc, str(qty), money(price), money(override.get(i, amount))])
+        rows.append([desc, str(qty_override.get(i, qty)), money(price),
+                     money(override.get(i, amount))])
     tax = (subtotal * TAX_RATE / 100).quantize(CENT, ROUND_HALF_UP)
     total = subtotal + tax
     rows += [["Subtotal", "", "", money(subtotal)],
@@ -137,6 +142,10 @@ def main(out: Path = OUT) -> None:
     out.mkdir(parents=True, exist_ok=True)
     build_invoice(out / "invoice_clean.pdf")
     build_invoice(out / "invoice_wrong_line.pdf", {3: Decimal("504.00")})
+    # Line 2: 12 seats at $30.00 = $360.00, but the quantity is printed as 11.
+    wrong_qty_lines = [LINES[0], ("Workshop seats", 12, Decimal("30.00")), *LINES[2:]]
+    build_invoice(out / "invoice_wrong_qty.pdf", lines=wrong_qty_lines,
+                  shown_qty_override={2: 11})
     build_bank_statement(out / "bank_statement_break.pdf")
     build_scanned(out / "invoice_wrong_line.pdf", out / "scanned_invoice.pdf")
     (out / "not_a_pdf.pdf").write_bytes(

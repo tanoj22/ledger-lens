@@ -10,7 +10,11 @@
     {"label": "Subtotal", "raw_text": "$2,889.98", "verdict": "flagged",
      "rule_id": "consistent_with_corrected", "reason_contains": "consistent with the corrected line"},
     {"label": "Line 3 unit price", "raw_text": "$45.00", "verdict": "verified",
-     "rule_id": "corroborated_by_blame"},
+     "rule_id": "corroborated_by_blame",
+     "reason_contains": "Confirmed indirectly: the subtotal matches 12 x $45.00."},
+    {"label": "Line 3 quantity", "raw_text": "12", "verdict": "verified",
+     "rule_id": "corroborated_by_blame",
+     "reason_contains": "Confirmed indirectly: the subtotal matches 12 x $45.00."},
     {"label": "Total", "raw_text": "$3,128.40", "verdict": "verified", "coverage": "checked"}
   ]
 }

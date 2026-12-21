@@ -126,3 +126,25 @@ def test_order_comes_from_yaml():
     cfg2 = BoardConfig(low_confidence_below=cfg.low_confidence_below, rules=rules)
     v = decide([V("a", "found_other_page")], [C("p", "pass", ["a"])], cfg2)[0]
     assert v.rule_id == "verified_checked"
+
+
+def test_explicit_corroboration_reason_and_direct_check_kept():
+    line = C("line", "fail", ["q", "p", "a"], target="a", blame=["a"])
+    line.corroborated = {"q": "Confirmed indirectly: the subtotal matches 12 x $45.00.",
+                         "p": "Confirmed indirectly: the subtotal matches 12 x $45.00."}
+    other = C("sum", "fail", ["l1", "a", "sub"], target="sub", blame=["a"])
+    own = C("l1check", "pass", ["l1"], target="l1")
+    vs = {v.value_id: v for v in decide([V("q"), V("p"), V("a"), V("l1"), V("sub")],
+                                        [line, other, own])}
+    assert vs["q"].reasons == ["Confirmed indirectly: the subtotal matches 12 x $45.00."]
+    assert vs["q"].rule_id == "corroborated_by_blame"
+    assert vs["l1"].rule_id == "verified_checked"  # its own passing check wins
+
+
+def test_suspects_flagged_not_rejected():
+    line = C("line", "fail", ["q", "p", "a"], target="a")
+    line.suspects = {"q": "qty or price wrong", "p": "qty or price wrong"}
+    line.corroborated = {"a": "Confirmed indirectly: the subtotal matches the line amount."}
+    vs = {v.value_id: v for v in decide([V("q"), V("p"), V("a")], [line])}
+    assert (vs["q"].verdict, vs["q"].rule_id) == ("flagged", "suspect_input")
+    assert (vs["a"].verdict, vs["a"].rule_id) == ("verified", "corroborated_by_blame")

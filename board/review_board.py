@@ -72,8 +72,15 @@ def _blamed(f: Facts) -> Hit:
         return [c.detail for c in cs], _ids(cs)
 
 
+def _suspect(f: Facts) -> Hit:
+    cs = [c for c in f.where("fail") if f.value.id in c.suspects]
+    if cs:
+        return [c.suspects[f.value.id] for c in cs], _ids(cs)
+
+
 def _not_isolated(f: Facts) -> Hit:
-    cs = [c for c in f.where("fail") if not c.blame and c.specialist != "crossref"]
+    cs = [c for c in f.where("fail")
+          if not c.blame and not c.suspects and c.specialist != "crossref"]
     if cs:
         return [c.detail for c in cs], _ids(cs)
 
@@ -128,10 +135,18 @@ def _checked(f: Facts) -> Hit:
 
 
 def _corroborated(f: Facts) -> Hit:
-    cs = [c for c in f.where("fail") if c.blame and f.value.id not in c.blame]
+    vid = f.value.id
+    # An explicit confirmation from the math checker always counts. The generic
+    # one applies only when the value has no passing check of its own, so a
+    # directly checked value keeps its direct reason.
+    generic_ok = not f.where("pass")
+    cs = [c for c in f.where("fail") if vid in c.corroborated
+          or (generic_ok and (c.blame or c.suspects)
+              and vid not in c.blame and vid not in c.suspects)]
     if cs:
-        return [f"{c.detail} The error was pinned on another figure; this one agrees "
-                f"with the check that isolated it." for c in cs], _ids(cs)
+        return [c.corroborated.get(vid, "Confirmed indirectly: the check that pinned the "
+                                         "error on another figure agrees with this one.")
+                for c in cs], _ids(cs)
 
 
 def _source_only(f: Facts) -> Hit:
@@ -141,6 +156,7 @@ def _source_only(f: Facts) -> Hit:
 RULES: dict[str, Callable[[Facts], Hit]] = {
     "not_found_in_source": _not_found,
     "blamed_by_failed_check": _blamed,
+    "suspect_input": _suspect,
     "math_failed_not_isolated": _not_isolated,
     "crossref_mismatch": _crossref,
     "consistent_with_corrected": _consistent,

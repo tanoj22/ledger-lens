@@ -201,6 +201,8 @@ def _invoice(g: Grid) -> list[Check]:
                          sum_rule=True)
             if c.status == "fail":
                 _attribute_line(c, line_fail, g, line_rows, sum_target, name)
+            else:
+                _amount_confirmed(line_fail, g, line_rows, name)
             checks.append(c)
 
     # subtotal + tax - discount = total
@@ -257,11 +259,35 @@ def _attribute_line(c: Check, line_fail: dict, g: Grid, line_rows: list[int],
         n = line_rows.index(r) + 1
         c.blame = [amount.id]
         line_check.blame = [amount.id]
+        q, p = g.cell(r, "quantity"), g.cell(r, "unit_price")
+        why = (f"Confirmed indirectly: the {name.lower()} matches "
+               f"{q.raw_text} x {fmt(absval(p), p)}.")
+        line_check.corroborated = {q.id: why, p.id: why}
         c.detail += (f" The difference of {fmt(abs(residual), target)} is exactly line {n}'s "
                      f"error. {name} is consistent with the corrected line.")
         line_check.detail += f" The {name.lower()} agrees with the corrected amount."
     else:
         c.detail += " Could not isolate which line is wrong."
+
+
+def _amount_confirmed(line_fail: dict, g: Grid, line_rows: list[int], name: str) -> None:
+    """The sum passed but exactly one line's qty x price failed: the printed
+    amount is what the subtotal used, so the quantity or the unit price is
+    wrong. Which of the two cannot be told, so both are suspects (flagged)."""
+    if len(line_fail) != 1:
+        return
+    r, (line_check, _) = next(iter(line_fail.items()))
+    q, p, a = g.cell(r, "quantity"), g.cell(r, "unit_price"), g.cell(r, "amount")
+    why = ("The line check failed, the subtotal confirms the amount, so the quantity "
+           "or unit price is wrong.") if name == "Subtotal" else (
+           f"The line check failed, the {name.lower()} confirms the amount, so the "
+           f"quantity or unit price is wrong.")
+    line_check.suspects = {q.id: why, p.id: why}
+    line_check.corroborated = {
+        a.id: f"Confirmed indirectly: the {name.lower()} matches the line amount "
+              f"{fmt(absval(a), a)}."}
+    line_check.detail += (f" The {name.lower()} confirms the amount, so the quantity or "
+                          f"unit price is wrong.")
 
 
 # ---------- bank statements ----------

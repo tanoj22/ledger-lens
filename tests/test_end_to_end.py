@@ -11,7 +11,7 @@ from core.pipeline import run
 from core.schemas import Report
 from tests.structures import SAMPLES
 
-NAMES = ["invoice_clean", "invoice_wrong_line", "bank_statement_break",
+NAMES = ["invoice_clean", "invoice_wrong_line", "invoice_wrong_qty", "bank_statement_break",
          "scanned_invoice", "not_a_pdf"]
 
 

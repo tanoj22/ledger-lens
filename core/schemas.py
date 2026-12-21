@@ -74,6 +74,11 @@ class Check(BaseModel):
     within_tolerance: bool = False
     # value ids this failure is attributed to; empty means it could not be isolated
     blame: list[str] = Field(default_factory=list)
+    # value id -> reason: inputs that may be wrong, when blame narrows to a group
+    # but not to one value (flagged, not rejected)
+    suspects: dict[str, str] = Field(default_factory=dict)
+    # value id -> reason: inputs another check confirms indirectly
+    corroborated: dict[str, str] = Field(default_factory=dict)
     detail: str = ""
 
 
